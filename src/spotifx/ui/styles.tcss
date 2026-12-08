@@ -1,0 +1,361 @@
+/* spotifx — Dark editorial terminal theme */
+
+$bg-base: #0f1115;
+$bg-surface: #161920;
+$bg-elevated: #1e232d;
+$border-muted: #2d3340;
+$border-focus: #1db954;
+$accent: #1db954;
+$text-primary: #eceff4;
+$text-secondary: #9aa4b2;
+$text-dim: #667085;
+$warning-color: #f59e0b;
+
+Screen {
+    background: $bg-base;
+    color: $text-primary;
+}
+
+#main-body {
+    height: 1fr;
+    width: 100%;
+}
+
+/* Left Navigation Sidebar */
+Sidebar {
+    width: 28;
+    height: 100%;
+    background: $bg-surface;
+    border-right: solid $border-muted;
+    padding: 0 1;
+}
+
+Sidebar.hidden {
+    display: none;
+}
+
+Sidebar:focus-within {
+    border-right: heavy $border-focus;
+}
+
+#sidebar-title {
+    height: 2;
+    content-align: left middle;
+    color: $accent;
+    text-style: bold;
+    padding: 0 1;
+    border-bottom: solid $border-muted;
+}
+
+#sidebar-list {
+    height: 1fr;
+    background: transparent;
+    border: none;
+}
+
+#sidebar-list > ListItem {
+    padding: 0 1;
+    height: 1;
+    color: $text-primary;
+}
+
+#sidebar-list > ListItem.--highlight {
+    background: $bg-elevated;
+    color: $accent;
+    text-style: bold;
+}
+
+#sidebar-list > ListItem.section-header {
+    color: $text-dim;
+    text-style: bold;
+    margin-top: 1;
+}
+
+/* Main Content Pane */
+TrackTableView {
+    width: 1fr;
+    height: 100%;
+    background: $bg-base;
+    padding: 0 1;
+    border: solid $border-muted;
+}
+
+TrackTableView:focus-within {
+    border: heavy $border-focus;
+}
+
+#content-header {
+    height: 2;
+    content-align: left middle;
+    color: $text-primary;
+    text-style: bold;
+    padding: 0 1;
+    border-bottom: solid $border-muted;
+}
+
+#track-table {
+    height: 1fr;
+    background: $bg-base;
+}
+
+#track-table > .datatable--header {
+    background: $bg-surface;
+    color: $text-secondary;
+    text-style: bold;
+}
+
+#track-table > .datatable--cursor {
+    background: $bg-elevated;
+    color: $accent;
+    text-style: bold;
+}
+
+/* Docked Bottom Player Bar */
+PlayerBar {
+    dock: bottom;
+    height: 6;
+    background: $bg-surface;
+    border-top: solid $border-muted;
+    padding: 0 1;
+    layout: horizontal;
+}
+
+#player-left {
+    width: 34;
+    height: 100%;
+    layout: horizontal;
+    align-vertical: middle;
+}
+
+#album-art {
+    width: 12;
+    height: 5;
+    margin-right: 1;
+}
+
+#track-meta {
+    width: 1fr;
+    height: 100%;
+    content-align: left middle;
+    padding-top: 1;
+}
+
+#track-title {
+    color: $text-primary;
+    text-style: bold;
+    height: 1;
+}
+
+#track-artist {
+    color: $text-secondary;
+    height: 1;
+}
+
+#track-heart {
+    color: $accent;
+    height: 1;
+}
+
+#player-center {
+    width: 1fr;
+    height: 100%;
+    align: center middle;
+    padding: 0 2;
+}
+
+#playback-controls-row {
+    height: 2;
+    width: 100%;
+    content-align: center middle;
+    text-align: center;
+    color: $text-primary;
+}
+
+#progress-row {
+    height: 2;
+    width: 100%;
+    layout: horizontal;
+    align: center middle;
+}
+
+#elapsed-time {
+    width: 7;
+    text-align: right;
+    color: $text-secondary;
+    margin-right: 1;
+}
+
+#progress-bar {
+    width: 1fr;
+    padding-top: 0;
+}
+
+#progress-bar Bar > .bar--bar {
+    color: $accent;
+    background: $border-muted;
+}
+
+#progress-bar Bar > .bar--complete {
+    color: $accent;
+}
+
+#total-time {
+    width: 7;
+    text-align: left;
+    color: $text-secondary;
+    margin-left: 1;
+}
+
+#player-right {
+    width: 28;
+    height: 100%;
+    align: right middle;
+    padding-top: 1;
+}
+
+#device-label {
+    width: 100%;
+    text-align: right;
+    color: $text-primary;
+    height: 1;
+}
+
+#volume-label {
+    width: 100%;
+    text-align: right;
+    color: $text-secondary;
+    height: 1;
+}
+
+#status-hint {
+    width: 100%;
+    text-align: right;
+    color: $text-dim;
+    height: 1;
+}
+
+/* Modal Dialogs */
+SearchModal, DeviceModal, HelpModal {
+    align: center middle;
+    background: rgba(10, 12, 16, 0.78);
+}
+
+#search-dialog {
+    width: 85%;
+    max-width: 110;
+    height: 80%;
+    background: $bg-surface;
+    border: heavy $border-focus;
+    padding: 1 2;
+}
+
+#search-header {
+    height: 1;
+    color: $accent;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#search-input {
+    margin-bottom: 1;
+    border: solid $border-muted;
+}
+
+#search-input:focus {
+    border: heavy $border-focus;
+}
+
+#search-tabs {
+    height: 3;
+    layout: horizontal;
+    margin-bottom: 1;
+}
+
+#search-tabs Button {
+    margin-right: 1;
+    min-width: 14;
+    background: $bg-elevated;
+    color: $text-secondary;
+    border: solid $border-muted;
+}
+
+#search-tabs Button.active-tab {
+    background: $accent;
+    color: #0b0d10;
+    text-style: bold;
+}
+
+#search-status {
+    height: 1;
+    color: $text-secondary;
+    margin-bottom: 1;
+}
+
+#search-results {
+    height: 1fr;
+    background: $bg-base;
+    border: solid $border-muted;
+}
+
+#search-results:focus {
+    border: heavy $border-focus;
+}
+
+#device-dialog {
+    width: 64;
+    max-height: 22;
+    background: $bg-surface;
+    border: heavy $border-focus;
+    padding: 1 2;
+}
+
+#device-title {
+    height: 1;
+    color: $accent;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#device-status {
+    height: 1;
+    color: $text-secondary;
+    margin-bottom: 1;
+}
+
+#device-list {
+    height: 1fr;
+    min-height: 6;
+    background: $bg-base;
+    border: solid $border-muted;
+}
+
+#device-list > ListItem {
+    padding: 0 1;
+}
+
+#help-dialog {
+    width: 76;
+    max-height: 82%;
+    background: $bg-surface;
+    border: heavy $border-focus;
+    padding: 1 2;
+}
+
+#help-title {
+    height: 1;
+    color: $accent;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#help-table {
+    height: 1fr;
+    background: $bg-base;
+}
+
+#help-footer {
+    height: 1;
+    margin-top: 1;
+    color: $text-dim;
+    text-align: center;
+}

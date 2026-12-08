@@ -1,0 +1,27 @@
+# spotifx configuration example
+# Copy to ~/.config/spotifx/config.toml (or run `spotifx config` to create it automatically).
+
+# Required: Spotify Developer App Client ID (from https://developer.spotify.com/dashboard)
+# Can also be set via the SPOTIFX_CLIENT_ID environment variable.
+client_id = ""
+
+# OAuth PKCE redirect URI — MUST use an explicit loopback IP (never "localhost")
+redirect_uri = "http://127.0.0.1:8888/callback"
+
+# Playback control backend: "web" (Spotify Web API) or "librespot" (local go-librespot daemon)
+backend = "web"
+
+# Local go-librespot REST/WebSocket server URL (used when backend = "librespot")
+librespot_url = "http://127.0.0.1:3678"
+
+# Playback state polling interval in seconds (Web API mode)
+poll_interval_seconds = 4.0
+
+# In-terminal album art renderer: "auto", "tgp", "sixel", "halfcell", or "off"
+album_art_mode = "auto"
+
+# Volume adjustment step (%) for +/- keys
+volume_step = 5
+
+# Seek adjustment step (milliseconds) for [/] keys
+seek_step_ms = 10000

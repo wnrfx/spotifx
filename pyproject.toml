@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spotifx"
+version = "0.1.0"
+description = "A fast, keyboard-first, asynchronous terminal-based Spotify client in Python."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "textual>=1.0.0",
+    "httpx>=0.27.0",
+    "pydantic>=2.7.0",
+    "platformdirs>=4.2.0",
+    "textual-image[textual]>=0.8.0",
+    "pillow>=10.0.0",
+    "websockets>=13.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.21.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+spotifx = "spotifx.main:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spotifx"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC"]
+ignore = ["E501"]
