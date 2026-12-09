@@ -23,6 +23,7 @@ from spotifx.api.errors import (
     SpotifxError,
     VolumeNotSupportedError,
 )
+from spotifx.api.lyrics import LyricsClient, LyricsError
 from spotifx.api.models import Album, Artist, Device, Playlist, Track
 from spotifx.audio.librespot import LibrespotPlaybackController
 from spotifx.audio.protocol import PlaybackController
@@ -30,8 +31,10 @@ from spotifx.config import SpotifxConfig
 from spotifx.state.store import PlayerStateStore
 from spotifx.ui.art import AlbumArtCache
 from spotifx.ui.screens.device_modal import DeviceModal
+from spotifx.ui.screens.goto_modal import GoToModal, GoToTarget
 from spotifx.ui.screens.help_modal import HelpModal
 from spotifx.ui.screens.search_modal import SearchModal, SearchSelection
+from spotifx.ui.widgets.lyrics_pane import LyricsPane
 from spotifx.ui.widgets.player_bar import PlayerBar
 from spotifx.ui.widgets.sidebar import NavItem, Sidebar
 from spotifx.ui.widgets.track_table import TrackTableView
@@ -59,8 +62,8 @@ class SpotifxApp(App[None]):
     CSS_PATH = "styles.tcss"
 
     BINDINGS = [
-        Binding("h", "focus_sidebar", "Sidebar", show=False),
-        Binding("l", "focus_tracks", "Tracks", show=False),
+        Binding("h", "focus_left", "Focus Left", show=False),
+        Binding("l", "focus_right", "Focus Right", show=False),
         Binding("tab", "toggle_pane_focus", "Switch Pane", show=False),
         Binding("space", "toggle_play_pause", "Play/Pause", show=False),
         Binding("n", "next_track", "Next", show=False),
@@ -77,6 +80,8 @@ class SpotifxApp(App[None]):
         Binding("s", "toggle_shuffle", "Shuffle", show=False),
         Binding("r", "cycle_repeat", "Repeat", show=False),
         Binding("b", "toggle_sidebar", "Toggle Sidebar", show=False),
+        Binding("c", "toggle_lyrics", "Lyrics", show=False),
+        Binding("g", "open_goto", "Go To", show=False),
         Binding("?", "open_help", "Help", show=False),
         Binding("q", "quit_app", "Quit", show=False),
     ]
@@ -89,6 +94,7 @@ class SpotifxApp(App[None]):
         controller: PlaybackController,
         store: PlayerStateStore | None = None,
         art_cache: AlbumArtCache | None = None,
+        lyrics_client: LyricsClient | None = None,
         enable_polling: bool = True,
     ) -> None:
         super().__init__()
@@ -97,6 +103,7 @@ class SpotifxApp(App[None]):
         self.controller = controller
         self.store = store or PlayerStateStore()
         self.art_cache = art_cache or AlbumArtCache()
+        self.lyrics_client = lyrics_client or LyricsClient()
         self._enable_polling = enable_polling
 
         self._active_view = ActiveView(kind="liked", title="Liked Songs")
@@ -110,6 +117,7 @@ class SpotifxApp(App[None]):
         with Horizontal(id="main-body"):
             yield Sidebar(id="sidebar")
             yield TrackTableView(id="content-pane")
+            yield LyricsPane(id="lyrics-pane", classes="hidden")
         yield PlayerBar(album_art_mode=self.config.album_art_mode, id="player-bar")
 
     def on_mount(self) -> None:
@@ -142,6 +150,7 @@ class SpotifxApp(App[None]):
             self._reconcile_timer = None
         await self.controller.aclose()
         await self.art_cache.aclose()
+        await self.lyrics_client.aclose()
         await self.api.aclose()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
@@ -169,10 +178,16 @@ class SpotifxApp(App[None]):
             self._last_saved_check_uri = track.uri
             self._check_current_track_saved(track.uri)
 
+        if not self.query_one(LyricsPane).has_class("hidden"):
+            self._sync_lyrics_for_current_track()
+
     def _tick_progress(self) -> None:
         if not self.is_mounted:
             return
         self.query_one(PlayerBar).tick_progress(self.store)
+        lyrics_pane = self.query_one(LyricsPane)
+        if not lyrics_pane.has_class("hidden"):
+            lyrics_pane.update_progress(self.store.interpolated_progress_ms())
         if self.store.has_track_ended():
             now = self.store.now()
             if (now - self._last_track_end_sync) >= 2.0:
@@ -225,6 +240,59 @@ class SpotifxApp(App[None]):
             and self.store.current_track.uri == uri
         ):
             self.store.set_current_track_saved(results[0])
+
+    @staticmethod
+    def _track_lyrics_key(track: Track) -> str:
+        return track.uri or f"{track.artist_names}::{track.name}::{track.duration_ms}"
+
+    def _sync_lyrics_for_current_track(self) -> None:
+        lyrics_pane = self.query_one(LyricsPane)
+        if lyrics_pane.has_class("hidden"):
+            return
+        track = self.store.current_track
+        if track is None:
+            lyrics_pane.set_empty()
+            return
+        track_key = self._track_lyrics_key(track)
+        if lyrics_pane.loaded_track_key == track_key:
+            lyrics_pane.update_progress(self.store.interpolated_progress_ms())
+            return
+        hit, cached = self.lyrics_client.get_cached(track)
+        if hit:
+            lyrics_pane.set_lyrics(
+                track,
+                cached,
+                track_key=track_key,
+                position_ms=self.store.interpolated_progress_ms(),
+            )
+            return
+        lyrics_pane.set_loading(track, track_key=track_key)
+        self._fetch_lyrics(track, track_key)
+
+    @work(exclusive=True, group="lyrics")
+    async def _fetch_lyrics(self, track: Track, track_key: str) -> None:
+        try:
+            result = await self.lyrics_client.fetch(track)
+        except LyricsError as exc:
+            if (
+                self.is_mounted
+                and self.store.current_track is not None
+                and self._track_lyrics_key(self.store.current_track) == track_key
+            ):
+                self.query_one(LyricsPane).set_error(track, str(exc))
+            return
+
+        if (
+            self.is_mounted
+            and self.store.current_track is not None
+            and self._track_lyrics_key(self.store.current_track) == track_key
+        ):
+            self.query_one(LyricsPane).set_lyrics(
+                track,
+                result,
+                track_key=track_key,
+                position_ms=self.store.interpolated_progress_ms(),
+            )
 
     # --- Sidebar & Content Pane Loading ---
 
@@ -512,31 +580,65 @@ class SpotifxApp(App[None]):
 
     # --- Global Keybinding Actions ---
 
-    def action_focus_sidebar(self) -> None:
+    def action_focus_left(self) -> None:
         sidebar = self.query_one(Sidebar)
+        table_view = self.query_one(TrackTableView)
+        lyrics_pane = self.query_one(LyricsPane)
+
+        if self.focused is lyrics_pane.scroll_view:
+            table_view.focus_table()
+            return
+
         if sidebar.has_class("hidden"):
             sidebar.remove_class("hidden")
         sidebar.focus_list()
 
-    def action_focus_tracks(self) -> None:
-        self.query_one(TrackTableView).focus_table()
+    def action_focus_right(self) -> None:
+        sidebar = self.query_one(Sidebar)
+        table_view = self.query_one(TrackTableView)
+        lyrics_pane = self.query_one(LyricsPane)
+
+        if self.focused is sidebar.list_view:
+            table_view.focus_table()
+        elif self.focused is table_view.table and not lyrics_pane.has_class("hidden"):
+            lyrics_pane.focus_scroll()
+        elif not lyrics_pane.has_class("hidden") and self.focused is lyrics_pane.scroll_view:
+            return
+        else:
+            table_view.focus_table()
 
     def action_toggle_pane_focus(self) -> None:
         sidebar = self.query_one(Sidebar)
         table_view = self.query_one(TrackTableView)
-        if sidebar.has_class("hidden"):
-            table_view.focus_table()
-            return
-        if self.focused is sidebar.list_view:
-            table_view.focus_table()
+        lyrics_pane = self.query_one(LyricsPane)
+
+        targets = []
+        if not sidebar.has_class("hidden"):
+            targets.append(sidebar.list_view)
+        targets.append(table_view.table)
+        if not lyrics_pane.has_class("hidden"):
+            targets.append(lyrics_pane.scroll_view)
+
+        if self.focused in targets:
+            next_idx = (targets.index(self.focused) + 1) % len(targets)
+            targets[next_idx].focus()
         else:
-            sidebar.focus_list()
+            table_view.focus_table()
 
     def action_toggle_sidebar(self) -> None:
         sidebar = self.query_one(Sidebar)
         sidebar.toggle_class("hidden")
         if sidebar.has_class("hidden"):
             self.query_one(TrackTableView).focus_table()
+
+    def action_toggle_lyrics(self) -> None:
+        lyrics_pane = self.query_one(LyricsPane)
+        lyrics_pane.toggle_class("hidden")
+        if lyrics_pane.has_class("hidden"):
+            if self.focused is lyrics_pane.scroll_view:
+                self.query_one(TrackTableView).focus_table()
+        else:
+            self._sync_lyrics_for_current_track()
 
     @work(exclusive=False)
     async def action_toggle_play_pause(self) -> None:
@@ -727,6 +829,91 @@ class SpotifxApp(App[None]):
 
     def action_open_help(self) -> None:
         self.push_screen(HelpModal())
+
+    def action_open_goto(self) -> None:
+        if isinstance(self.screen, GoToModal):
+            return
+        table_view = self.query_one(TrackTableView)
+        track: Track | None = None
+        if self.focused is table_view.table:
+            track = table_view.selected_track()
+        if track is None:
+            track = self.store.current_track
+        if track is None:
+            self.notify("No track selected or playing.", severity="warning")
+            return
+        if track.is_local_track:
+            self.notify(
+                "Local tracks do not have Spotify album or artist pages.",
+                severity="warning",
+            )
+            return
+
+        def handle_goto(target: GoToTarget | None) -> None:
+            if target is None:
+                return
+            if target == "album":
+                self._go_to_album(track)
+            elif target == "artist":
+                self._go_to_artist(track)
+
+        self.push_screen(GoToModal(track), callback=handle_goto)
+
+    def _go_to_album(self, track: Track) -> None:
+        album = track.album
+        if album is not None and album.id:
+            artist_label = album.artist_names if album.artists else track.artist_names
+            self._load_view(
+                ActiveView(
+                    kind="album",
+                    title=f"{album.name or 'Album'} — {artist_label}",
+                    context_uri=album.uri,
+                    album=album,
+                )
+            )
+            self.query_one(TrackTableView).focus_table()
+            return
+        if album is not None and album.name:
+            self._resolve_and_open_album(album.name, track.artist_names)
+            return
+        self.notify("Album details are unavailable for this track.", severity="warning")
+
+    @work(exclusive=True, group="goto_resolve")
+    async def _resolve_and_open_album(self, album_name: str, artist_name: str) -> None:
+        try:
+            query = f'album:"{album_name}" artist:"{artist_name}"' if artist_name else f'album:"{album_name}"'
+            search_res = await self.api.search(query, types=("album",), limit=5)
+        except SpotifxError as exc:
+            self.notify(f"Could not find album: {exc}", severity="error")
+            return
+        if not search_res.albums.items:
+            self.notify(f"Could not find album “{album_name}”.", severity="warning")
+            return
+        album = search_res.albums.items[0]
+        if self.is_mounted:
+            self._load_view(
+                ActiveView(
+                    kind="album",
+                    title=f"{album.name or 'Album'} — {album.artist_names}",
+                    context_uri=album.uri,
+                    album=album,
+                )
+            )
+            self.query_one(TrackTableView).focus_table()
+
+    def _go_to_artist(self, track: Track) -> None:
+        if not track.artists:
+            self.notify("Artist details are unavailable for this track.", severity="warning")
+            return
+        artist = track.artists[0]
+        self._load_view(
+            ActiveView(
+                kind="artist",
+                title=artist.name or "Artist",
+                artist=artist,
+            )
+        )
+        self.query_one(TrackTableView).focus_table()
 
     def action_quit_app(self) -> None:
         self.exit()

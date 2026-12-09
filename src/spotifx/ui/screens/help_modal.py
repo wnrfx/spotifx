@@ -10,7 +10,7 @@ from textual.widgets import DataTable, Static
 
 KEYBINDINGS_HELP: tuple[tuple[str, str], ...] = (
     ("j / k  or  ↑ / ↓", "Navigate rows and sidebar items"),
-    ("h / l  or  Tab", "Switch focus between Sidebar and Track Table"),
+    ("h / l  or  Tab", "Switch focus between Sidebar, Track Table, and Lyrics"),
     ("Enter", "Play selected track (in context) or open playlist / album"),
     ("Space", "Toggle Play / Pause"),
     ("n / p", "Next / Previous track"),
@@ -22,6 +22,8 @@ KEYBINDINGS_HELP: tuple[tuple[str, str], ...] = (
     ("f", "Toggle Save / Unsave selected (or playing) track"),
     ("s / r", "Toggle Shuffle / Cycle Repeat (off → context → track)"),
     ("b", "Toggle Sidebar visibility"),
+    ("c", "Toggle Lyrics panel (synced / plain)"),
+    ("g", "Go to album / Go to artist for selected or playing track"),
     ("?", "Open / Close this Help overlay"),
     ("q", "Quit spotifx cleanly"),
 )

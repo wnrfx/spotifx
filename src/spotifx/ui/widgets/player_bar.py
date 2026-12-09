@@ -51,7 +51,7 @@ class PlayerBar(Horizontal):
         with Vertical(id="player-right"):
             yield Static("No active device", id="device-label")
             yield Static("Vol: --", id="volume-label")
-            yield Static("[dim]? help  / search  d device[/dim]", id="status-hint")
+            yield Static("[dim]? help  c lyrics  d device[/dim]", id="status-hint")
 
     def set_album_art(self, image: PILImage.Image | None) -> None:
         """Update the in-terminal album art widget (no-op when album_art_mode == 'off')."""

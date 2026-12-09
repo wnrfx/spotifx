@@ -110,6 +110,76 @@ TrackTableView:focus-within {
     text-style: bold;
 }
 
+/* Right-side Lyrics Pane */
+LyricsPane {
+    width: 44;
+    max-width: 45%;
+    height: 100%;
+    background: $bg-surface;
+    border-left: solid $border-muted;
+    padding: 0 1;
+}
+
+LyricsPane.hidden {
+    display: none;
+}
+
+LyricsPane:focus-within {
+    border-left: heavy $border-focus;
+}
+
+#lyrics-header {
+    height: 1;
+    color: $accent;
+    text-style: bold;
+    padding: 0 1;
+    margin-top: 1;
+}
+
+#lyrics-subtitle {
+    height: 2;
+    color: $text-secondary;
+    padding: 0 1;
+    border-bottom: solid $border-muted;
+}
+
+#lyrics-scroll {
+    height: 1fr;
+    background: transparent;
+    padding: 1 1;
+}
+
+.lyrics-status {
+    color: $text-secondary;
+    padding: 1 0;
+}
+
+.lyrics-plain {
+    color: $text-primary;
+}
+
+.lyric-line {
+    color: $text-secondary;
+    padding: 0 0 1 0;
+}
+
+.lyric-line.lyric-past {
+    color: $text-dim;
+}
+
+.lyric-line.lyric-active {
+    color: $accent;
+    text-style: bold;
+}
+
+#lyrics-footer {
+    height: 1;
+    color: $text-dim;
+    padding: 0 1;
+    border-top: solid $border-muted;
+    text-align: center;
+}
+
 /* Docked Bottom Player Bar */
 PlayerBar {
     dock: bottom;
@@ -235,7 +305,7 @@ PlayerBar {
 }
 
 /* Modal Dialogs */
-SearchModal, DeviceModal, HelpModal {
+SearchModal, DeviceModal, HelpModal, GoToModal {
     align: center middle;
     background: rgba(10, 12, 16, 0.78);
 }
@@ -358,4 +428,43 @@ SearchModal, DeviceModal, HelpModal {
     margin-top: 1;
     color: $text-dim;
     text-align: center;
+}
+
+#goto-dialog {
+    width: 60;
+    height: auto;
+    max-height: 14;
+    background: $bg-surface;
+    border: heavy $border-focus;
+    padding: 1 2;
+}
+
+#goto-title {
+    height: 1;
+    color: $accent;
+    text-style: bold;
+    margin-bottom: 1;
+}
+
+#goto-subtitle {
+    height: 1;
+    color: $text-primary;
+    margin-bottom: 1;
+}
+
+#goto-list {
+    height: auto;
+    background: $bg-base;
+    border: solid $border-muted;
+}
+
+#goto-list > ListItem {
+    padding: 0 1;
+    height: 1;
+}
+
+#goto-list > ListItem.--highlight {
+    background: $bg-elevated;
+    color: $accent;
+    text-style: bold;
 }

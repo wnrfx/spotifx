@@ -166,7 +166,7 @@ spotifx logout
 | Category | Key | Action |
 | :--- | :--- | :--- |
 | **Navigation** | <kbd>j</kbd> / <kbd>k</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd> | Navigate rows and sidebar items |
-| | <kbd>h</kbd> / <kbd>l</kbd> or <kbd>Tab</kbd> | Switch focus between Sidebar and Track Table |
+| | <kbd>h</kbd> / <kbd>l</kbd> or <kbd>Tab</kbd> | Switch focus between Sidebar, Track Table, and Lyrics |
 | | <kbd>Enter</kbd> | Play selected track (in context) or open playlist/album |
 | **Playback** | <kbd>Space</kbd> | Toggle Play / Pause |
 | | <kbd>n</kbd> / <kbd>p</kbd> | Next / Previous track |
@@ -178,6 +178,8 @@ spotifx logout
 | | <kbd>f</kbd> | Toggle Save / Unsave selected (or currently playing) track |
 | **Interface** | <kbd>d</kbd> | Open Spotify Connect Device Switcher modal |
 | | <kbd>b</kbd> | Toggle Sidebar visibility |
+| | <kbd>c</kbd> | Toggle Lyrics panel (live-synced / plain via LRCLIB) |
+| | <kbd>g</kbd> | Open Go To modal (Go to album / Go to artist) |
 | | <kbd>?</kbd> | Open Help / Keybindings overlay |
 | | <kbd>q</kbd> | Quit cleanly (closes HTTP clients and WebSockets) |
 
