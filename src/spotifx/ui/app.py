@@ -23,7 +23,7 @@ from spotifx.api.errors import (
     SpotifxError,
     VolumeNotSupportedError,
 )
-from spotifx.api.models import Album, Device, Playlist, Track
+from spotifx.api.models import Album, Artist, Device, Playlist, Track
 from spotifx.audio.librespot import LibrespotPlaybackController
 from spotifx.audio.protocol import PlaybackController
 from spotifx.config import SpotifxConfig
@@ -36,7 +36,7 @@ from spotifx.ui.widgets.player_bar import PlayerBar
 from spotifx.ui.widgets.sidebar import NavItem, Sidebar
 from spotifx.ui.widgets.track_table import TrackTableView
 
-ViewKind = Literal["liked", "recent", "queue", "playlist", "album"]
+ViewKind = Literal["liked", "recent", "queue", "playlist", "album", "artist"]
 
 
 @dataclass(slots=True)
@@ -48,6 +48,7 @@ class ActiveView:
     context_uri: str | None = None
     playlist: Playlist | None = None
     album: Album | None = None
+    artist: Artist | None = None
     offset: int = 0
 
 
@@ -311,6 +312,28 @@ class SpotifxApp(App[None]):
                     context_uri=view.album.uri,
                     total=page.total,
                     has_more=page.has_more,
+                )
+            elif view.kind == "artist" and view.artist is not None:
+                tracks: list[Track] = []
+                if view.artist.id:
+                    try:
+                        tracks = await self.api.get_artist_top_tracks(view.artist.id)
+                    except SpotifxError:
+                        tracks = []
+                if not tracks and view.artist.name:
+                    search_res = await self.api.search(
+                        f'artist:"{view.artist.name}"',
+                        types=("track",),
+                        limit=10,
+                    )
+                    tracks = search_res.tracks.items
+                view.offset = len(tracks)
+                table_view.set_tracks(
+                    title=view.title,
+                    tracks=tracks,
+                    context_uri=None,
+                    total=len(tracks),
+                    has_more=False,
                 )
         except ForbiddenError as exc:
             self.notify(str(exc), severity="warning")
@@ -656,6 +679,15 @@ class SpotifxApp(App[None]):
                         title=f"{selection.item.name} — {selection.item.artist_names}",
                         context_uri=selection.item.uri,
                         album=selection.item,
+                    )
+                )
+                self.query_one(TrackTableView).focus_table()
+            elif selection.kind == "artist" and isinstance(selection.item, Artist):
+                self._load_view(
+                    ActiveView(
+                        kind="artist",
+                        title=selection.item.name or "Artist",
+                        artist=selection.item,
                     )
                 )
                 self.query_one(TrackTableView).focus_table()

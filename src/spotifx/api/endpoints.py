@@ -369,13 +369,27 @@ class SpotifyAPI:
             ]
         return page
 
+    # --- Artist Endpoints ---
+
+    async def get_artist_top_tracks(self, artist_id: str) -> list[Track]:
+        """Fetch an artist's top tracks via GET /v1/artists/{artist_id}/top-tracks."""
+        data = await self.client.get(f"/artists/{artist_id}/top-tracks")
+        if not isinstance(data, dict):
+            return []
+        tracks: list[Track] = []
+        for entry in data.get("tracks") or []:
+            track = _extract_track_from_entry(entry)
+            if track is not None:
+                tracks.append(track)
+        return tracks
+
     # --- Search Endpoint ---
 
     async def search(
         self,
         query: str,
         *,
-        types: tuple[str, ...] = ("track", "album", "playlist"),
+        types: tuple[str, ...] = ("track", "album", "artist", "playlist"),
         limit: int = 10,
         offset: int = 0,
     ) -> SearchResults:

@@ -54,11 +54,26 @@ class ImageObject(SpotifyBaseModel):
 
 
 class Artist(SpotifyBaseModel):
-    """Simplified Spotify artist object."""
+    """Spotify artist object."""
 
     id: str | None = None
     name: str = ""
     uri: str | None = None
+    genres: list[str] = Field(default_factory=list)
+    images: list[ImageObject] = Field(default_factory=list)
+
+    @field_validator("genres", "images", mode="before")
+    @classmethod
+    def _coerce_lists(cls, value: Any) -> Any:
+        return _filter_non_null_list(value)
+
+    @property
+    def genres_formatted(self) -> str:
+        return ", ".join(self.genres[:3]) if self.genres else "—"
+
+    @property
+    def cover_url(self) -> str | None:
+        return select_cover_url(self.images)
 
 
 class Album(SpotifyBaseModel):
@@ -259,10 +274,11 @@ class Page(SpotifyBaseModel, Generic[T]):
 
 
 class SearchResults(SpotifyBaseModel):
-    """Typed search results for tracks, albums, and playlists."""
+    """Typed search results for tracks, albums, artists, and playlists."""
 
     tracks: Page[Track] = Field(default_factory=lambda: Page[Track](limit=10))
     albums: Page[Album] = Field(default_factory=lambda: Page[Album](limit=10))
+    artists: Page[Artist] = Field(default_factory=lambda: Page[Artist](limit=10))
     playlists: Page[Playlist] = Field(default_factory=lambda: Page[Playlist](limit=10))
 
 

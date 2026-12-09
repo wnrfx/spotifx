@@ -1,11 +1,11 @@
-"""Debounced Spotify search modal supporting Tracks, Albums, and Playlists with pagination."""
+"""Debounced Spotify search modal supporting Tracks, Albums, Artists, and Playlists with pagination."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
 
-from textual import work
+from textual import events, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
@@ -15,9 +15,10 @@ from textual.widgets import Button, DataTable, Input, Static
 
 from spotifx.api.endpoints import SpotifyAPI
 from spotifx.api.errors import SpotifxError
-from spotifx.api.models import Album, Playlist, Track
+from spotifx.api.models import Album, Artist, Playlist, Track
 
-SearchKind = Literal["track", "album", "playlist"]
+SearchKind = Literal["track", "album", "artist", "playlist"]
+SEARCH_TABS: tuple[SearchKind, ...] = ("track", "album", "artist", "playlist")
 
 
 @dataclass(slots=True)
@@ -25,7 +26,7 @@ class SearchSelection:
     """Result returned when the user selects a search hit."""
 
     kind: SearchKind
-    item: Track | Album | Playlist
+    item: Track | Album | Artist | Playlist
 
 
 class SearchResultsTable(DataTable[object]):
@@ -38,10 +39,12 @@ class SearchResultsTable(DataTable[object]):
 
 
 class SearchModal(ModalScreen[SearchSelection | None]):
-    """Modal screen for debounced Spotify search across tracks, albums, and playlists."""
+    """Modal screen for debounced Spotify search across tracks, albums, artists, and playlists."""
 
     BINDINGS = [
         Binding("escape", "close_modal", "Close", show=False),
+        Binding("tab", "next_tab", "Next Tab", show=False, priority=True),
+        Binding("shift+tab", "prev_tab", "Prev Tab", show=False, priority=True),
     ]
 
     def __init__(self, api: SpotifyAPI) -> None:
@@ -53,16 +56,20 @@ class SearchModal(ModalScreen[SearchSelection | None]):
         self._total: int = 0
         self._has_more: bool = False
         self._loading: bool = False
-        self._items: list[Track | Album | Playlist] = []
+        self._items: list[Track | Album | Artist | Playlist] = []
         self._debounce_timer: Timer | None = None
 
     def compose(self) -> ComposeResult:
         with Vertical(id="search-dialog"):
-            yield Static("Search Spotify  [dim](Tab to move, Enter to play/open, Esc to close)[/dim]", id="search-header")
-            yield Input(placeholder="Search tracks, albums, or playlists…", id="search-input")
+            yield Static(
+                "Search Spotify  [dim](Tab to switch type, Enter/↓ for results, Esc to close)[/dim]",
+                id="search-header",
+            )
+            yield Input(placeholder="Search tracks, albums, artists, or playlists…", id="search-input")
             with Horizontal(id="search-tabs"):
                 yield Button("Tracks", id="tab-track", classes="active-tab")
                 yield Button("Albums", id="tab-album")
+                yield Button("Artists", id="tab-artist")
                 yield Button("Playlists", id="tab-playlist")
             yield Static("Type to search…", id="search-status")
             yield SearchResultsTable(id="search-results", cursor_type="row")
@@ -76,6 +83,19 @@ class SearchModal(ModalScreen[SearchSelection | None]):
             self._debounce_timer.stop()
         self.dismiss(None)
 
+    def action_next_tab(self) -> None:
+        idx = SEARCH_TABS.index(self._active_kind)
+        self._set_active_kind(SEARCH_TABS[(idx + 1) % len(SEARCH_TABS)])
+
+    def action_prev_tab(self) -> None:
+        idx = SEARCH_TABS.index(self._active_kind)
+        self._set_active_kind(SEARCH_TABS[(idx - 1) % len(SEARCH_TABS)])
+
+    def on_key(self, event: events.Key) -> None:
+        if event.key == "down" and isinstance(self.focused, Input) and self._items:
+            event.stop()
+            self.query_one("#search-results", SearchResultsTable).focus()
+
     def _configure_columns(self) -> None:
         table = self.query_one("#search-results", SearchResultsTable)
         table.clear(columns=True)
@@ -83,6 +103,8 @@ class SearchModal(ModalScreen[SearchSelection | None]):
             table.add_columns("#", "Title", "Artist", "Album", "Time")
         elif self._active_kind == "album":
             table.add_columns("#", "Album", "Artist", "Release", "Tracks")
+        elif self._active_kind == "artist":
+            table.add_columns("#", "Artist", "Genres")
         else:
             table.add_columns("#", "Playlist", "Owner", "Items")
 
@@ -90,7 +112,7 @@ class SearchModal(ModalScreen[SearchSelection | None]):
         if kind == self._active_kind:
             return
         self._active_kind = kind
-        for tab_kind in ("track", "album", "playlist"):
+        for tab_kind in SEARCH_TABS:
             btn = self.query_one(f"#tab-{tab_kind}", Button)
             if tab_kind == kind:
                 btn.add_class("active-tab")
@@ -110,6 +132,8 @@ class SearchModal(ModalScreen[SearchSelection | None]):
             self._set_active_kind("track")
         elif btn_id == "tab-album":
             self._set_active_kind("album")
+        elif btn_id == "tab-artist":
+            self._set_active_kind("artist")
         elif btn_id == "tab-playlist":
             self._set_active_kind("playlist")
 
@@ -177,6 +201,8 @@ class SearchModal(ModalScreen[SearchSelection | None]):
             page = results.tracks
         elif kind == "album":
             page = results.albums
+        elif kind == "artist":
+            page = results.artists
         else:
             page = results.playlists
 
@@ -186,7 +212,7 @@ class SearchModal(ModalScreen[SearchSelection | None]):
             table.clear()
 
         start_idx = len(self._items) + 1
-        new_items: list[Track | Album | Playlist] = list(page.items)
+        new_items: list[Track | Album | Artist | Playlist] = list(page.items)
         self._items.extend(new_items)
         self._offset = page.offset + len(new_items)
         self._total = page.total
@@ -204,7 +230,9 @@ class SearchModal(ModalScreen[SearchSelection | None]):
                 f"Showing {len(self._items)} of {max(self._total, len(self._items))} {kind}s{more_hint}"
             )
 
-    def _format_result_row(self, index: int, item: Track | Album | Playlist) -> tuple[str, ...]:
+    def _format_result_row(
+        self, index: int, item: Track | Album | Artist | Playlist
+    ) -> tuple[str, ...]:
         if isinstance(item, Track):
             return (
                 str(index),
@@ -220,6 +248,12 @@ class SearchModal(ModalScreen[SearchSelection | None]):
                 item.artist_names,
                 item.release_date or "—",
                 str(item.total_tracks),
+            )
+        if isinstance(item, Artist):
+            return (
+                str(index),
+                item.name or "Unknown Artist",
+                item.genres_formatted,
             )
         return (
             str(index),

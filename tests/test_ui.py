@@ -560,6 +560,121 @@ async def test_liked_songs_plays_playable_uri_queue_with_offset(tmp_path: Path) 
         }
 
 
+@pytest.mark.asyncio
+@respx.mock
+async def test_search_modal_tab_cycles_types_and_artist_selection(tmp_path: Path) -> None:
+    _mock_base_routes()
+
+    def search_handler(request: httpx.Request) -> httpx.Response:
+        kind = request.url.params.get("type", "")
+        if kind == "album":
+            return httpx.Response(
+                200,
+                json={
+                    "albums": {
+                        "items": [
+                            {
+                                "id": "alb_s1",
+                                "name": "Homework",
+                                "uri": "spotify:album:alb_s1",
+                                "artists": [{"name": "Daft Punk"}],
+                                "total_tracks": 16,
+                            }
+                        ],
+                        "total": 1,
+                        "limit": 10,
+                        "offset": 0,
+                    }
+                },
+            )
+        if kind == "artist":
+            return httpx.Response(
+                200,
+                json={
+                    "artists": {
+                        "items": [
+                            {
+                                "id": "ar_dp",
+                                "name": "Daft Punk",
+                                "uri": "spotify:artist:ar_dp",
+                                "genres": ["french house", "electronic"],
+                            }
+                        ],
+                        "total": 1,
+                        "limit": 10,
+                        "offset": 0,
+                    }
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "tracks": {"items": [], "total": 0, "limit": 10, "offset": 0},
+                "playlists": {"items": [], "total": 0, "limit": 10, "offset": 0},
+            },
+        )
+
+    respx.get(f"{SPOTIFY_API_BASE_URL}/search").mock(side_effect=search_handler)
+    top_tracks_route = respx.get(f"{SPOTIFY_API_BASE_URL}/artists/ar_dp/top-tracks").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "tracks": [
+                    {
+                        "id": "dp1",
+                        "name": "Around the World",
+                        "uri": "spotify:track:dp1",
+                        "duration_ms": 429_000,
+                        "artists": [{"name": "Daft Punk"}],
+                        "album": {"name": "Homework", "images": []},
+                    }
+                ]
+            },
+        )
+    )
+
+    from textual.widgets import Button
+
+    app = _build_app(tmp_path, album_art_mode="off")
+    async with app.run_test(size=(120, 36)) as pilot:
+        await pilot.pause(0.1)
+
+        await pilot.press("/")
+        await pilot.pause(0.05)
+        assert isinstance(app.screen, SearchModal)
+
+        await pilot.press("d", "a", "f", "t")
+        # Tab -> Albums
+        await pilot.press("tab")
+        await pilot.pause(0.1)
+        assert app.screen.query_one("#tab-album", Button).has_class("active-tab")
+
+        # Tab -> Artists
+        await pilot.press("tab")
+        await pilot.pause(0.1)
+        assert app.screen.query_one("#tab-artist", Button).has_class("active-tab")
+
+        # Tab -> Playlists, then Shift+Tab -> back to Artists
+        await pilot.press("tab")
+        await pilot.pause(0.05)
+        assert app.screen.query_one("#tab-playlist", Button).has_class("active-tab")
+        await pilot.press("shift+tab")
+        await pilot.pause(0.1)
+        assert app.screen.query_one("#tab-artist", Button).has_class("active-tab")
+
+        # Enter moves focus to results table; Enter again selects Daft Punk
+        await pilot.press("enter")
+        await pilot.pause(0.05)
+        await pilot.press("enter")
+        await pilot.pause(0.15)
+
+        assert not isinstance(app.screen, SearchModal)
+        assert top_tracks_route.called
+        table_view = app.query_one(TrackTableView)
+        assert len(table_view.tracks) == 1
+        assert table_view.tracks[0].name == "Around the World"
+
+
 def test_cli_config_and_logout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     cfg_path = tmp_path / "config.toml"
     tok_path = tmp_path / "tokens.json"
