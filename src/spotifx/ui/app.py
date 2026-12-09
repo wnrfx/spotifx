@@ -388,7 +388,13 @@ class SpotifxApp(App[None]):
     def on_track_table_view_track_activated(
         self, event: TrackTableView.TrackActivated
     ) -> None:
-        self._play_track(event.track, context_uri=event.context_uri)
+        uris: list[str] | None = None
+        if not event.context_uri:
+            tracks = self.query_one(TrackTableView).tracks
+            start = max(0, event.index - 50)
+            end = min(len(tracks), start + 100)
+            uris = [t.uri for t in tracks[start:end] if not t.is_local_track and t.uri]
+        self._play_track(event.track, context_uri=event.context_uri, uris=uris)
 
     # --- Playback Execution with Automatic Device Recovery ---
 
@@ -445,7 +451,13 @@ class SpotifxApp(App[None]):
             self.notify(f"Device recovery failed: {exc}", severity="error")
 
     @work(exclusive=False)
-    async def _play_track(self, track: Track, *, context_uri: str | None = None) -> None:
+    async def _play_track(
+        self,
+        track: Track,
+        *,
+        context_uri: str | None = None,
+        uris: list[str] | None = None,
+    ) -> None:
         if track.is_local_track:
             self.notify(
                 f"“{track.name}” is a local file and cannot be played remotely.",
@@ -457,6 +469,12 @@ class SpotifxApp(App[None]):
             if context_uri:
                 await self.controller.play(
                     context_uri=context_uri,
+                    offset_uri=track.uri,
+                    device_id=device_id,
+                )
+            elif uris and len(uris) > 1 and track.uri in uris:
+                await self.controller.play(
+                    uris=uris,
                     offset_uri=track.uri,
                     device_id=device_id,
                 )

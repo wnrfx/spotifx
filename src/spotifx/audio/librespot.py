@@ -93,7 +93,8 @@ class LibrespotPlaybackController:
                 payload["skip_to_uri"] = offset_uri
             await self._request("POST", "/player/play", json_body=payload)
         elif uris:
-            await self._request("POST", "/player/play", json_body={"uri": uris[0]})
+            target_uri = offset_uri or uris[0]
+            await self._request("POST", "/player/play", json_body={"uri": target_uri})
         else:
             await self._request("POST", "/player/resume")
 

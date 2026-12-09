@@ -483,6 +483,83 @@ async def test_sidebar_saved_albums_selection_and_playback(tmp_path: Path) -> No
         }
 
 
+@pytest.mark.asyncio
+@respx.mock
+async def test_liked_songs_plays_playable_uri_queue_with_offset(tmp_path: Path) -> None:
+    _mock_base_routes()
+    respx.get(f"{SPOTIFY_API_BASE_URL}/me/tracks").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "track": {
+                            "id": "t1",
+                            "name": "Track One",
+                            "uri": "spotify:track:t1",
+                            "duration_ms": 180_000,
+                            "artists": [{"name": "Artist A"}],
+                            "album": {"name": "Album A", "images": []},
+                        }
+                    },
+                    {
+                        "track": {
+                            "id": "t2",
+                            "name": "Track Two",
+                            "uri": "spotify:track:t2",
+                            "duration_ms": 200_000,
+                            "artists": [{"name": "Artist B"}],
+                            "album": {"name": "Album B", "images": []},
+                        }
+                    },
+                    {
+                        "track": {
+                            "id": None,
+                            "name": "Local Only",
+                            "uri": "spotify:local:Artist:Album:Local:120",
+                            "duration_ms": 120_000,
+                            "is_local": True,
+                            "artists": [{"name": "Local"}],
+                            "album": {"name": "Disk", "images": []},
+                        }
+                    },
+                    {
+                        "track": {
+                            "id": "t3",
+                            "name": "Track Three",
+                            "uri": "spotify:track:t3",
+                            "duration_ms": 210_000,
+                            "artists": [{"name": "Artist C"}],
+                            "album": {"name": "Album C", "images": []},
+                        }
+                    },
+                ],
+                "total": 4,
+                "limit": 30,
+                "offset": 0,
+            },
+        )
+    )
+    play_route = respx.put(f"{SPOTIFY_API_BASE_URL}/me/player/play").mock(
+        return_value=httpx.Response(204)
+    )
+
+    app = _build_app(tmp_path, album_art_mode="off")
+    async with app.run_test(size=(120, 36)) as pilot:
+        await pilot.pause(0.1)
+        # Move to second track ("Track Two") and press Enter
+        await pilot.press("j")
+        await pilot.press("enter")
+        await pilot.pause(0.1)
+
+        assert play_route.called
+        body = json.loads(play_route.calls.last.request.content)
+        assert body == {
+            "uris": ["spotify:track:t1", "spotify:track:t2", "spotify:track:t3"],
+            "offset": {"uri": "spotify:track:t2"},
+        }
+
+
 def test_cli_config_and_logout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     cfg_path = tmp_path / "config.toml"
     tok_path = tmp_path / "tokens.json"

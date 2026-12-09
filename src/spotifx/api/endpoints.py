@@ -112,6 +112,12 @@ class SpotifyAPI:
             if not playable:
                 raise SpotifyAPIError("Local tracks cannot be played via Spotify Web API.")
             body["uris"] = playable
+            if offset_uri:
+                if _is_local_uri(offset_uri):
+                    raise SpotifyAPIError("Local tracks cannot be played via Spotify Web API.")
+                body["offset"] = {"uri": offset_uri}
+            elif offset_position is not None:
+                body["offset"] = {"position": offset_position}
 
         if position_ms is not None:
             body["position_ms"] = max(0, position_ms)
