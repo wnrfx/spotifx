@@ -1,121 +1,195 @@
-# spotifx
+<div align="center">
 
-A fast, keyboard-first, asynchronous terminal-based Spotify client written in Python.
+# 🎧 spotifx
 
-Built with **Textual**, **httpx**, **Pydantic v2**, **textual-image**, and **websockets**, `spotifx` uses 100% non-blocking async I/O, OAuth 2.0 PKCE authentication (no `client_secret` required), smooth local progress bar interpolation, in-memory album art rendering, and optional zero-quota local playback via `go-librespot`.
+**A fast, keyboard-first, asynchronous terminal Spotify client built in Python.**
+
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![Textual](https://img.shields.io/badge/TUI-Textual-1DB954?style=for-the-badge&logo=spotify&logoColor=white)](https://textual.textualize.io/)
+[![OAuth 2.0 PKCE](https://img.shields.io/badge/Auth-OAuth%202.0%20PKCE-24292F?style=for-the-badge)](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F7DF1E?style=for-the-badge)](pyproject.toml)
+
+<p>
+  <a href="#-features">Features</a> •
+  <a href="#-installation">Installation</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-keybindings">Keybindings</a> •
+  <a href="#-configuration">Configuration</a> •
+  <a href="#-local-playback-with-go-librespot">Local Daemon</a> •
+  <a href="#-terminal-album-art">Album Art</a>
+</p>
+
+</div>
 
 ---
 
-## Features
-
-- **Post-2025/2026 Spotify Web API Compliant:**
-  - OAuth 2.0 PKCE with explicit `127.0.0.1` loopback redirect URI and strict CSRF `state` validation.
-  - Unified URI library endpoints (`/v1/me/library`, `/v1/me/library/contains`).
-  - Updated playlist endpoints (`/v1/playlists/{id}/items`, `POST /v1/me/playlists`) with graceful Development Mode `403` handling.
-  - Context-aware playback (`context_uri` + `offset.uri` for playlists/albums, standalone `uris` for Liked Songs/search).
-  - Safe local-track rendering (`[local]` dimmed, blocked from remote playback/save/queue calls).
-- **Zero-Blocking Async Architecture:** Persistent `httpx.AsyncClient`, double-checked `asyncio.Lock` token refresh, automatic `429 Retry-After` backoff, and `@work(exclusive=True)` request cancellation for rapid navigation and search.
-- **Smooth Progress & Optimistic UI:** Local monotonic progress interpolation ticks smoothly every 300ms while polling Spotify only every 4 seconds (or zero polling with `go-librespot` WebSocket push events).
-- **Automatic Device Recovery:** If playback fails with `404 No Active Device`, the Spotify Connect Device Picker modal pops up automatically and retries your command once you pick a device.
-- **In-Terminal Album Art:** Decodes cover art in memory via `BytesIO` + Pillow with a 20-entry LRU cache (never writes temporary files to disk) and auto-detects Kitty TGP, Sixel, or Unicode half-block rendering.
+Built with **[Textual](https://textual.textualize.io/)**, **[httpx](https://www.python-httpx.org/)**, **[Pydantic v2](https://docs.pydantic.dev/)**, **[textual-image](https://github.com/lnqs/textual-image)**, and **[websockets](https://websockets.readthedocs.io/)**, `spotifx` delivers 100% non-blocking async I/O, passwordless OAuth 2.0 PKCE authentication (no `client_secret` required), buttery-smooth local progress interpolation, crisp in-memory album art, and optional zero-quota local playback via `go-librespot`.
 
 ---
 
-## Prerequisites
+## ✨ Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⚡ Zero-Blocking Async Engine</h3>
+      Persistent <code>httpx.AsyncClient</code>, double-checked <code>asyncio.Lock</code> token refresh, automatic <code>429 Retry-After</code> backoff, and <code>@work(exclusive=True)</code> cancellation for instant navigation and search.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🛡️ Modern Spotify Web API Ready</h3>
+      Fully compliant with post-2025/2026 endpoints: OAuth 2.0 PKCE with <code>127.0.0.1</code> loopback &amp; CSRF <code>state</code>, unified <code>/v1/me/library</code>, updated <code>/v1/playlists/{id}/items</code>, and graceful Dev Mode <code>403</code> handling.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🎛️ Smooth Progress &amp; Optimistic UI</h3>
+      Local monotonic progress ticks smoothly every <code>300ms</code> while polling Spotify only every <code>4s</code> — or with <strong>zero polling</strong> via <code>go-librespot</code> WebSocket push events.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🖼️ In-Memory Terminal Album Art</h3>
+      Decodes cover art in memory via <code>BytesIO</code> + Pillow with a 20-entry LRU cache (zero temp files on disk) and auto-detects Kitty TGP, Sixel, or Unicode half-block rendering.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📡 Automatic Device Recovery</h3>
+      If playback fails with <code>404 No Active Device</code>, the Spotify Connect Device Picker modal pops up automatically and retries your command as soon as you pick a device.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎯 Context-Aware &amp; Safe Playback</h3>
+      Uses <code>context_uri</code> + <code>offset.uri</code> for playlists and albums, standalone <code>uris</code> for Liked Songs and search, and safely dims <code>[local]</code> tracks to block unsupported remote API calls.
+    </td>
+  </tr>
+</table>
+
+---
+
+## 📋 Prerequisites
 
 1. **Python 3.11+**
-2. **Spotify Premium Account** — Spotify requires Premium for Web API playback control endpoints (`play`, `pause`, `seek`, `volume`, `transfer`, `queue`).
-3. **Spotify Developer App (`Client ID`):**
+2. **Spotify Premium Account** — required by Spotify for Web API playback control endpoints (`play`, `pause`, `seek`, `volume`, `transfer`, `queue`).
+3. **Spotify Developer App (`Client ID`)**:
    1. Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and click **Create app**.
-   2. Under **Redirect URIs**, add the **exact** loopback IP URI:
+   2. Under **Redirect URIs**, add this exact loopback IP URI:
       ```text
       http://127.0.0.1:8888/callback
       ```
-      > **Important:** Spotify rejects `http://localhost:...`. You **must** use the explicit loopback IP `127.0.0.1`.
    3. Enable **Web API** under *Which API/SDKs are you planning to use?* and save.
-   4. Copy your **Client ID** (you do **not** need a Client Secret—`spotifx` uses OAuth 2.0 PKCE).
+   4. Copy your **Client ID** (no Client Secret needed — `spotifx` uses OAuth 2.0 PKCE).
+
+> [!IMPORTANT]
+> Spotify rejects `http://localhost:...` redirect URIs. You **must** register the explicit loopback IP `http://127.0.0.1:8888/callback`.
 
 ---
 
-## Installation
+## 📦 Installation
 
-### Using `uv` (recommended — available globally)
+### Using `uv` *(recommended — installs globally)*
 
-Install `spotifx` into an isolated environment so the `spotifx` command works from any directory without activating a virtualenv:
+Install `spotifx` into an isolated environment so the `spotifx` command is available from any directory:
 
 ```bash
 uv tool install .
 ```
 
-For an **editable global install** (recommended during development so local code changes take effect immediately without reinstalling):
+For an **editable global install** (great for local development — code changes take effect immediately):
 
 ```bash
 uv tool install -e .
 ```
 
-> **Tip:** Make sure `uv`'s tool bin directory (`~/.local/bin` on macOS/Linux) is in your `PATH`. Run `uv tool update-shell` if `spotifx` is not found in a new terminal.
->
-> To remove the global executable later, run `uv tool uninstall spotifx`.
+> [!TIP]
+> Ensure `uv`'s tool bin directory (`~/.local/bin` on macOS/Linux) is in your `PATH`. Run `uv tool update-shell` if `spotifx` is not found in a new terminal. To uninstall later, run `uv tool uninstall spotifx`.
 
-### Using `pip` (editable / development install)
+### Using `pip` *(virtual environment / development)*
 
 ```bash
+# Editable install
 pip install -e .
-```
 
-With test and lint dependencies:
-
-```bash
+# Editable install with test & lint dependencies
 pip install -e ".[dev]"
 ```
 
 ---
 
-## Quick Start & Configuration
+## 🚀 Quick Start
 
-1. **Generate starter configuration and inspect resolved XDG paths:**
+**1. Generate starter config and check XDG paths**
 
-   ```bash
-   spotifx config
-   ```
+```bash
+spotifx config
+```
 
-   This creates `~/.config/spotifx/config.toml` (Linux/macOS XDG config path) if it does not already exist and prints the token state path (`~/.local/state/spotifx/tokens.json`).
+Creates `~/.config/spotifx/config.toml` if missing and prints your token state path (`~/.local/state/spotifx/tokens.json`).
 
-2. **Set your Spotify Client ID:**
+**2. Set your Spotify Client ID**
 
-   Either edit `config.toml` and fill in `client_id = "<your-client-id>"`, or export an environment variable:
+Set `client_id = "<your-client-id>"` in `config.toml`, or export it via environment variable:
 
-   ```bash
-   export SPOTIFX_CLIENT_ID="your-spotify-client-id"
-   ```
+```bash
+export SPOTIFX_CLIENT_ID="your-spotify-client-id"
+```
 
-3. **Authenticate via OAuth 2.0 PKCE:**
+**3. Authenticate with OAuth 2.0 PKCE**
 
-   ```bash
-   spotifx auth
-   ```
+```bash
+spotifx auth
+```
 
-   `spotifx` starts a single-request listener on `http://127.0.0.1:8888/callback`, prints the authorization URL to your terminal (handy over SSH/headless sessions), and opens your browser. Tokens are saved with `0600` POSIX permissions.
+Starts a single-request listener on `http://127.0.0.1:8888/callback`, prints the authorization URL (handy over SSH/headless sessions), opens your browser, and stores tokens with `0600` POSIX permissions.
 
-4. **Launch the TUI:**
+**4. Launch the TUI**
 
-   ```bash
-   spotifx
-   ```
+```bash
+spotifx
+```
 
-5. **Log out (remove cached tokens):**
+<details>
+<summary><strong>Need to sign out?</strong></summary>
 
-   ```bash
-   spotifx logout
-   ```
+Remove cached OAuth tokens at any time:
 
-### Configuration Options (`config.toml`)
+```bash
+spotifx logout
+```
 
-See [`config.example.toml`](config.example.toml) for all options:
+</details>
 
-| Key | Env Override | Default | Description |
+---
+
+## 🎹 Keybindings
+
+> [!NOTE]
+> All playback shortcuts are automatically disabled while typing in the search input.
+
+| Category | Key | Action |
+| :--- | :--- | :--- |
+| **Navigation** | <kbd>j</kbd> / <kbd>k</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd> | Navigate rows and sidebar items |
+| | <kbd>h</kbd> / <kbd>l</kbd> or <kbd>Tab</kbd> | Switch focus between Sidebar and Track Table |
+| | <kbd>Enter</kbd> | Play selected track (in context) or open playlist/album |
+| **Playback** | <kbd>Space</kbd> | Toggle Play / Pause |
+| | <kbd>n</kbd> / <kbd>p</kbd> | Next / Previous track |
+| | <kbd>[</kbd> / <kbd>]</kbd> | Seek backward / forward by `seek_step_ms` |
+| | <kbd>-</kbd> / <kbd>+</kbd> (or <kbd>=</kbd>) | Decrease / Increase volume by `volume_step` |
+| | <kbd>s</kbd> / <kbd>r</kbd> | Toggle Shuffle / Cycle Repeat (`off` → `context` → `track`) |
+| **Library & Search** | <kbd>/</kbd> | Open debounced Search modal (Tracks / Albums / Playlists) |
+| | <kbd>a</kbd> | Add selected track to playback queue |
+| | <kbd>f</kbd> | Toggle Save / Unsave selected (or currently playing) track |
+| **Interface** | <kbd>d</kbd> | Open Spotify Connect Device Switcher modal |
+| | <kbd>b</kbd> | Toggle Sidebar visibility |
+| | <kbd>?</kbd> | Open Help / Keybindings overlay |
+| | <kbd>q</kbd> | Quit cleanly (closes HTTP clients and WebSockets) |
+
+---
+
+## 🔧 Configuration
+
+`spotifx` reads `~/.config/spotifx/config.toml` and supports environment variable overrides for every option. See [`config.example.toml`](config.example.toml) for a ready-to-copy template.
+
+| Option | Env Override | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `client_id` | `SPOTIFX_CLIENT_ID` | `""` | Spotify Developer App Client ID (required) |
+| `client_id` | `SPOTIFX_CLIENT_ID` | `""` | Spotify Developer App Client ID *(required)* |
 | `redirect_uri` | `SPOTIFX_REDIRECT_URI` | `"http://127.0.0.1:8888/callback"` | Explicit loopback PKCE redirect URI |
 | `backend` | `SPOTIFX_BACKEND` | `"web"` | Playback backend: `"web"` or `"librespot"` |
 | `librespot_url` | `SPOTIFX_LIBRESPOT_URL` | `"http://127.0.0.1:3678"` | Local `go-librespot` REST/WS server URL |
@@ -126,33 +200,19 @@ See [`config.example.toml`](config.example.toml) for all options:
 
 ---
 
-## Keybindings
+## 🔊 Local Playback with `go-librespot`
 
-All playback shortcuts are automatically disabled while typing in the search input.
+For instant, zero-quota local audio playback with real-time WebSocket push updates (eliminating the 4-second polling loop), pair `spotifx` with [`go-librespot`](https://github.com/devgianlu/go-librespot):
 
-| Key | Action |
-| :--- | :--- |
-| `j` / `k` or `↑` / `↓` | Navigate rows and sidebar items |
-| `h` / `l` or `Tab` | Switch focus between Sidebar and Track Table |
-| `Enter` | Play selected track (in context) or open selected playlist/album |
-| `Space` | Toggle Play / Pause |
-| `n` / `p` | Next / Previous track |
-| `[` / `]` | Seek backward / forward by `seek_step_ms` |
-| `-` / `+` (or `=`) | Decrease / Increase volume by `volume_step` |
-| `/` | Open debounced Search modal (Tracks / Albums / Playlists) |
-| `d` | Open Spotify Connect Device Switcher modal |
-| `a` | Add selected track to playback queue |
-| `f` | Toggle Save / Unsave selected (or currently playing) track |
-| `s` / `r` | Toggle Shuffle / Cycle Repeat (`off` → `context` → `track`) |
-| `b` | Toggle Sidebar visibility |
-| `?` | Open Help / Keybindings overlay |
-| `q` | Quit cleanly (closes HTTP clients and WebSocket connections) |
+```mermaid
+flowchart LR
+    TUI["spotifx TUI"] -->|Playback REST| Daemon["go-librespot (127.0.0.1:3678)"]
+    Daemon -->|Live WS Events| TUI
+    TUI -->|Search, Library & Playlists| API["Spotify Web API"]
+```
 
----
-
-## Optional `go-librespot` Local Daemon Mode
-
-For instant, zero-quota local audio playback with real-time WebSocket push updates (no 4-second polling), you can run [`go-librespot`](https://github.com/devgianlu/go-librespot) in the background as a local Spotify Connect receiver with its HTTP/WebSocket API enabled:
+<details>
+<summary><strong>Setup instructions for <code>go-librespot</code></strong></summary>
 
 1. Configure `go-librespot` (e.g. `~/.config/go-librespot/config.yml`):
 
@@ -177,27 +237,32 @@ For instant, zero-quota local audio playback with real-time WebSocket push updat
    librespot_url = "http://127.0.0.1:3678"
    ```
 
-In this mode, playback commands (`play`, `pause`, `seek`, `volume`, `shuffle`, `repeat`, `queue`) go straight to `http://127.0.0.1:3678`, real-time state updates arrive over `ws://127.0.0.1:3678/events`, and browsing/search/library actions continue using the Spotify Web API seamlessly.
+In this mode, playback commands (`play`, `pause`, `seek`, `volume`, `shuffle`, `repeat`, `queue`) go directly to `http://127.0.0.1:3678`, real-time state updates stream over `ws://127.0.0.1:3678/events`, and browsing/search/library actions continue using the Spotify Web API seamlessly.
+
+</details>
 
 ---
 
-## Terminal Album Art Notes
+## 🎨 Terminal Album Art
 
-`spotifx` uses `textual-image` and probes terminal graphics capabilities at startup before entering Textual's full-screen mode:
+`spotifx` uses `textual-image` and probes your terminal's graphics capabilities at startup before entering Textual's full-screen mode:
 
-- **Ghostty / Kitty / WezTerm:** Automatically uses the **Kitty Terminal Graphics Protocol (TGP)** for crisp full-resolution cover art (`album_art_mode = "auto"` or `"tgp"`).
-- **Foot / XTerm / Mintty / mlterm:** Automatically uses **Sixel** graphics when supported (`album_art_mode = "sixel"`).
-- **Universal Fallback:** Terminals without TGP or Sixel automatically fall back to **Unicode half-block** rendering (`album_art_mode = "halfcell"`).
-- **Disable Album Art:** Set `album_art_mode = "off"` in `config.toml` to hide the thumbnail entirely.
-- **`tmux` Users:** To allow Kitty TGP or Sixel graphics sequences to pass through `tmux` to your outer terminal, add the following to `~/.tmux.conf` and reload `tmux`:
+| Terminal | Protocol | `album_art_mode` |
+| :--- | :--- | :--- |
+| **Ghostty**, **Kitty**, **WezTerm** | Kitty Terminal Graphics Protocol (TGP) — crisp full-res | `"auto"` or `"tgp"` |
+| **Foot**, **XTerm**, **Mintty**, **mlterm** | Sixel graphics | `"auto"` or `"sixel"` |
+| **Any other terminal** | Unicode half-block fallback | `"auto"` or `"halfcell"` |
+| **Text-only / Minimal** | Disabled (hides thumbnail) | `"off"` |
 
-  ```tmux
-  set -g allow-passthrough on
-  ```
+> [!TIP]
+> **`tmux` users:** Enable graphics passthrough in `~/.tmux.conf` and reload `tmux` so Kitty TGP and Sixel sequences reach your outer terminal:
+> ```tmux
+> set -g allow-passthrough on
+> ```
 
 ---
 
-## Development & Verification
+## 🧪 Development
 
 Run the test suite and linter:
 
@@ -205,3 +270,9 @@ Run the test suite and linter:
 pytest
 ruff check src tests
 ```
+
+---
+
+<div align="center">
+  <sub>Licensed under the <a href="pyproject.toml">MIT License</a>.</sub>
+</div>
