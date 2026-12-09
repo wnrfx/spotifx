@@ -7,7 +7,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Textual](https://img.shields.io/badge/TUI-Textual-1DB954?style=for-the-badge&logo=spotify&logoColor=white)](https://textual.textualize.io/)
 [![OAuth 2.0 PKCE](https://img.shields.io/badge/Auth-OAuth%202.0%20PKCE-24292F?style=for-the-badge)](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow)
-[![License: MIT](https://img.shields.io/badge/License-MIT-F7DF1E?style=for-the-badge)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F7DF1E?style=for-the-badge)](LICENSE)
 
 <p>
   <a href="#features">Features</a> •
@@ -274,5 +274,5 @@ ruff check src tests
 ---
 
 <div align="center">
-  <sub>Licensed under the <a href="pyproject.toml">MIT License</a>.</sub>
+  <sub>Licensed under the <a href="LICENSE">MIT License</a>.</sub>
 </div>
