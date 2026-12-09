@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎧 spotifx
+# spotifx
 
 **A fast, keyboard-first, asynchronous terminal Spotify client built in Python.**
 
@@ -10,13 +10,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-F7DF1E?style=for-the-badge)](pyproject.toml)
 
 <p>
-  <a href="#-features">Features</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-quick-start">Quick Start</a> •
-  <a href="#-keybindings">Keybindings</a> •
-  <a href="#-configuration">Configuration</a> •
-  <a href="#-local-playback-with-go-librespot">Local Daemon</a> •
-  <a href="#-terminal-album-art">Album Art</a>
+  <a href="#features">Features</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#keybindings">Keybindings</a> •
+  <a href="#configuration">Configuration</a> •
+  <a href="#local-playback-with-go-librespot">Local Daemon</a> •
+  <a href="#terminal-album-art">Album Art</a>
 </p>
 
 </div>
@@ -27,36 +27,36 @@ Built with **[Textual](https://textual.textualize.io/)**, **[httpx](https://www.
 
 ---
 
-## ✨ Features
+## Features
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>⚡ Zero-Blocking Async Engine</h3>
+      <h3>Zero-Blocking Async Engine</h3>
       Persistent <code>httpx.AsyncClient</code>, double-checked <code>asyncio.Lock</code> token refresh, automatic <code>429 Retry-After</code> backoff, and <code>@work(exclusive=True)</code> cancellation for instant navigation and search.
     </td>
     <td width="50%" valign="top">
-      <h3>🛡️ Modern Spotify Web API Ready</h3>
+      <h3>Modern Spotify Web API Ready</h3>
       Fully compliant with post-2025/2026 endpoints: OAuth 2.0 PKCE with <code>127.0.0.1</code> loopback &amp; CSRF <code>state</code>, unified <code>/v1/me/library</code>, updated <code>/v1/playlists/{id}/items</code>, and graceful Dev Mode <code>403</code> handling.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🎛️ Smooth Progress &amp; Optimistic UI</h3>
+      <h3>Smooth Progress &amp; Optimistic UI</h3>
       Local monotonic progress ticks smoothly every <code>300ms</code> while polling Spotify only every <code>4s</code> — or with <strong>zero polling</strong> via <code>go-librespot</code> WebSocket push events.
     </td>
     <td width="50%" valign="top">
-      <h3>🖼️ In-Memory Terminal Album Art</h3>
+      <h3>In-Memory Terminal Album Art</h3>
       Decodes cover art in memory via <code>BytesIO</code> + Pillow with a 20-entry LRU cache (zero temp files on disk) and auto-detects Kitty TGP, Sixel, or Unicode half-block rendering.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>📡 Automatic Device Recovery</h3>
+      <h3>Automatic Device Recovery</h3>
       If playback fails with <code>404 No Active Device</code>, the Spotify Connect Device Picker modal pops up automatically and retries your command as soon as you pick a device.
     </td>
     <td width="50%" valign="top">
-      <h3>🎯 Context-Aware &amp; Safe Playback</h3>
+      <h3>Context-Aware &amp; Safe Playback</h3>
       Uses <code>context_uri</code> + <code>offset.uri</code> for playlists and albums, standalone <code>uris</code> for Liked Songs and search, and safely dims <code>[local]</code> tracks to block unsupported remote API calls.
     </td>
   </tr>
@@ -64,7 +64,7 @@ Built with **[Textual](https://textual.textualize.io/)**, **[httpx](https://www.
 
 ---
 
-## 📋 Prerequisites
+## Prerequisites
 
 1. **Python 3.11+**
 2. **Spotify Premium Account** — required by Spotify for Web API playback control endpoints (`play`, `pause`, `seek`, `volume`, `transfer`, `queue`).
@@ -82,7 +82,7 @@ Built with **[Textual](https://textual.textualize.io/)**, **[httpx](https://www.
 
 ---
 
-## 📦 Installation
+## Installation
 
 ### Using `uv` *(recommended — installs globally)*
 
@@ -113,7 +113,7 @@ pip install -e ".[dev]"
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 **1. Generate starter config and check XDG paths**
 
@@ -158,7 +158,7 @@ spotifx logout
 
 ---
 
-## 🎹 Keybindings
+## Keybindings
 
 > [!NOTE]
 > All playback shortcuts are automatically disabled while typing in the search input.
@@ -183,7 +183,7 @@ spotifx logout
 
 ---
 
-## 🔧 Configuration
+## Configuration
 
 `spotifx` reads `~/.config/spotifx/config.toml` and supports environment variable overrides for every option. See [`config.example.toml`](config.example.toml) for a ready-to-copy template.
 
@@ -200,7 +200,7 @@ spotifx logout
 
 ---
 
-## 🔊 Local Playback with `go-librespot`
+## Local Playback with `go-librespot`
 
 For instant, zero-quota local audio playback with real-time WebSocket push updates (eliminating the 4-second polling loop), pair `spotifx` with [`go-librespot`](https://github.com/devgianlu/go-librespot):
 
@@ -243,7 +243,7 @@ In this mode, playback commands (`play`, `pause`, `seek`, `volume`, `shuffle`, `
 
 ---
 
-## 🎨 Terminal Album Art
+## Terminal Album Art
 
 `spotifx` uses `textual-image` and probes your terminal's graphics capabilities at startup before entering Textual's full-screen mode:
 
@@ -262,7 +262,7 @@ In this mode, playback commands (`play`, `pause`, `seek`, `volume`, `shuffle`, `
 
 ---
 
-## 🧪 Development
+## Development
 
 Run the test suite and linter:
 
