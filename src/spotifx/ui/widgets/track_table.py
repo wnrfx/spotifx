@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from rich.text import Text
+from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
@@ -13,12 +14,23 @@ from spotifx.api.models import Track
 
 
 class TrackDataTable(DataTable[object]):
-    """DataTable enhanced with Vim j/k row navigation."""
+    """DataTable enhanced with Vim j/k row navigation and explicit user-selection tracking."""
 
     BINDINGS = [
         Binding("j", "cursor_down", "Down", show=False),
         Binding("k", "cursor_up", "Up", show=False),
     ]
+
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        super().__init__(*args, **kwargs)  # type: ignore[arg-type]
+        self.user_has_selected: bool = False
+
+    def on_key(self, event: events.Key) -> None:
+        if event.key in {"j", "k", "up", "down", "pageup", "pagedown", "home", "end"}:
+            self.user_has_selected = True
+
+    def on_click(self) -> None:
+        self.user_has_selected = True
 
 
 class TrackTableView(Vertical):
@@ -69,6 +81,10 @@ class TrackTableView(Vertical):
     def has_more(self) -> bool:
         return self._has_more
 
+    @property
+    def user_has_selected(self) -> bool:
+        return self.table.user_has_selected
+
     def focus_table(self) -> None:
         self.table.focus()
 
@@ -95,6 +111,7 @@ class TrackTableView(Vertical):
         self._loading_more = False
 
         table = self.table
+        table.user_has_selected = False
         table.clear()
         for idx, track in enumerate(self._tracks, start=1):
             table.add_row(*self._format_row(idx, track))

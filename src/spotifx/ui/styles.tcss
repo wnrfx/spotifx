@@ -433,7 +433,7 @@ SearchModal, DeviceModal, HelpModal, GoToModal {
 #goto-dialog {
     width: 60;
     height: auto;
-    max-height: 14;
+    max-height: 18;
     background: $bg-surface;
     border: heavy $border-focus;
     padding: 1 2;
@@ -444,6 +444,26 @@ SearchModal, DeviceModal, HelpModal, GoToModal {
     color: $accent;
     text-style: bold;
     margin-bottom: 1;
+}
+
+#goto-tabs {
+    height: 3;
+    layout: horizontal;
+    margin-bottom: 1;
+}
+
+#goto-tabs Button {
+    margin-right: 1;
+    min-width: 15;
+    background: $bg-elevated;
+    color: $text-secondary;
+    border: solid $border-muted;
+}
+
+#goto-tabs Button.active-tab {
+    background: $accent;
+    color: #0b0d10;
+    text-style: bold;
 }
 
 #goto-subtitle {

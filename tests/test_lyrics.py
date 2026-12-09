@@ -279,11 +279,21 @@ async def test_press_c_toggles_lyrics_pane_and_highlights_synced_line(tmp_path: 
         await pilot.pause(0.1)
         assert pane.active_line_index == 2
 
-        # Press 'l' from track table -> focuses LyricsPane; 'h' moves focus back to track table
+        # Press 'l' from track table -> focuses LyricsPane; press 'l' again -> loops to Sidebar
         await pilot.press("l")
         await pilot.pause(0.05)
         assert app.focused is pane.scroll_view
 
+        await pilot.press("l")
+        await pilot.pause(0.05)
+        assert app.focused is not pane.scroll_view
+
+        # Press 'h' from Sidebar -> loops back to rightmost LyricsPane
+        await pilot.press("h")
+        await pilot.pause(0.05)
+        assert app.focused is pane.scroll_view
+
+        # Press 'h' from LyricsPane -> moves to TrackTableView
         await pilot.press("h")
         await pilot.pause(0.05)
         assert app.focused is not pane.scroll_view

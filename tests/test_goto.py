@@ -189,3 +189,102 @@ async def test_goto_modal_go_to_artist_and_escape(tmp_path: Path) -> None:
         assert artist_route.called
         table_view = app.query_one(TrackTableView)
         assert [t.name for t in table_view.tracks] == ["Wait"]
+
+
+@respx.mock
+async def test_goto_defaults_to_currently_playing_on_startup_and_switches_sources(
+    tmp_path: Path,
+) -> None:
+    _mock_base_routes()
+    respx.get(f"{SPOTIFY_API_BASE_URL}/me/library/contains").mock(
+        return_value=httpx.Response(200, json=[False])
+    )
+    # Different song is currently playing (not in Liked Songs at all)
+    respx.get(f"{SPOTIFY_API_BASE_URL}/me/player").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "is_playing": True,
+                "progress_ms": 30_000,
+                "shuffle_state": False,
+                "repeat_state": "off",
+                "device": {
+                    "id": "dev1",
+                    "name": "MacBook",
+                    "type": "Computer",
+                    "is_active": True,
+                    "volume_percent": 70,
+                    "supports_volume": True,
+                },
+                "item": {
+                    "id": "playing1",
+                    "name": "Digital Love",
+                    "uri": "spotify:track:playing1",
+                    "duration_ms": 298_000,
+                    "artists": [{"id": "art_dp", "name": "Daft Punk", "uri": "spotify:artist:art_dp"}],
+                    "album": {
+                        "id": "alb_disc",
+                        "name": "Discovery",
+                        "uri": "spotify:album:alb_disc",
+                        "artists": [{"id": "art_dp", "name": "Daft Punk"}],
+                        "images": [],
+                    },
+                },
+            },
+        )
+    )
+    playing_album_route = respx.get(f"{SPOTIFY_API_BASE_URL}/albums/alb_disc/tracks").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "playing1",
+                        "name": "Digital Love",
+                        "uri": "spotify:track:playing1",
+                        "duration_ms": 298_000,
+                        "artists": [{"id": "art_dp", "name": "Daft Punk"}],
+                    }
+                ],
+                "total": 1,
+                "limit": 30,
+                "offset": 0,
+            },
+        )
+    )
+
+    app = _build_test_app(tmp_path)
+    async with app.run_test(size=(120, 32)) as pilot:
+        await pilot.pause(0.2)
+
+        # Without navigating Liked Songs, pressing 'g' defaults to the currently playing track
+        await pilot.press("g")
+        await pilot.pause(0.05)
+        assert isinstance(app.screen, GoToModal)
+        assert app.screen.active_source == "playing"
+        assert app.screen.active_track is not None
+        assert app.screen.active_track.name == "Digital Love"
+
+        # Can toggle to Selected track via Tab and back to Now Playing via h
+        await pilot.press("tab")
+        await pilot.pause(0.05)
+        assert app.screen.active_source == "selected"
+        assert app.screen.active_track is not None
+        assert app.screen.active_track.name == "Midnight City"
+
+        await pilot.press("h")
+        await pilot.pause(0.05)
+        assert app.screen.active_source == "playing"
+
+        # Enter jumps to the currently playing song's album (Discovery)
+        await pilot.press("enter")
+        await pilot.pause(0.15)
+        assert playing_album_route.called
+        assert app.query_one(TrackTableView).context_uri == "spotify:album:alb_disc"
+
+        # After explicitly navigating in the track table, 'g' defaults to Selected,
+        # while still letting the user switch to Now Playing if different
+        await pilot.press("j")
+        await pilot.pause(0.05)
+        assert app.query_one(TrackTableView).user_has_selected is True
+

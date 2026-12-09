@@ -11,6 +11,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal
 from textual.timer import Timer
+from textual.widget import Widget
 from textual.widgets import Input
 
 # CRITICAL: Import textual_image.widget at module top level (via ui.art) before App.run().
@@ -31,7 +32,7 @@ from spotifx.config import SpotifxConfig
 from spotifx.state.store import PlayerStateStore
 from spotifx.ui.art import AlbumArtCache
 from spotifx.ui.screens.device_modal import DeviceModal
-from spotifx.ui.screens.goto_modal import GoToModal, GoToTarget
+from spotifx.ui.screens.goto_modal import GoToModal, GoToSelection, GoToSource
 from spotifx.ui.screens.help_modal import HelpModal
 from spotifx.ui.screens.search_modal import SearchModal, SearchSelection
 from spotifx.ui.widgets.lyrics_pane import LyricsPane
@@ -580,50 +581,35 @@ class SpotifxApp(App[None]):
 
     # --- Global Keybinding Actions ---
 
-    def action_focus_left(self) -> None:
+    def _visible_pane_targets(self) -> list[Widget]:
         sidebar = self.query_one(Sidebar)
         table_view = self.query_one(TrackTableView)
         lyrics_pane = self.query_one(LyricsPane)
 
-        if self.focused is lyrics_pane.scroll_view:
-            table_view.focus_table()
-            return
-
-        if sidebar.has_class("hidden"):
-            sidebar.remove_class("hidden")
-        sidebar.focus_list()
-
-    def action_focus_right(self) -> None:
-        sidebar = self.query_one(Sidebar)
-        table_view = self.query_one(TrackTableView)
-        lyrics_pane = self.query_one(LyricsPane)
-
-        if self.focused is sidebar.list_view:
-            table_view.focus_table()
-        elif self.focused is table_view.table and not lyrics_pane.has_class("hidden"):
-            lyrics_pane.focus_scroll()
-        elif not lyrics_pane.has_class("hidden") and self.focused is lyrics_pane.scroll_view:
-            return
-        else:
-            table_view.focus_table()
-
-    def action_toggle_pane_focus(self) -> None:
-        sidebar = self.query_one(Sidebar)
-        table_view = self.query_one(TrackTableView)
-        lyrics_pane = self.query_one(LyricsPane)
-
-        targets = []
+        targets: list[Widget] = []
         if not sidebar.has_class("hidden"):
             targets.append(sidebar.list_view)
         targets.append(table_view.table)
         if not lyrics_pane.has_class("hidden"):
             targets.append(lyrics_pane.scroll_view)
+        return targets
 
+    def _cycle_pane_focus(self, delta: int) -> None:
+        targets = self._visible_pane_targets()
         if self.focused in targets:
-            next_idx = (targets.index(self.focused) + 1) % len(targets)
+            next_idx = (targets.index(self.focused) + delta) % len(targets)
             targets[next_idx].focus()
         else:
-            table_view.focus_table()
+            self.query_one(TrackTableView).focus_table()
+
+    def action_focus_left(self) -> None:
+        self._cycle_pane_focus(-1)
+
+    def action_focus_right(self) -> None:
+        self._cycle_pane_focus(1)
+
+    def action_toggle_pane_focus(self) -> None:
+        self._cycle_pane_focus(1)
 
     def action_toggle_sidebar(self) -> None:
         sidebar = self.query_one(Sidebar)
@@ -834,30 +820,44 @@ class SpotifxApp(App[None]):
         if isinstance(self.screen, GoToModal):
             return
         table_view = self.query_one(TrackTableView)
-        track: Track | None = None
-        if self.focused is table_view.table:
-            track = table_view.selected_track()
-        if track is None:
-            track = self.store.current_track
-        if track is None:
+        playing_track = self.store.current_track
+        selected_track = table_view.selected_track()
+
+        if playing_track is None and selected_track is None:
             self.notify("No track selected or playing.", severity="warning")
             return
-        if track.is_local_track:
-            self.notify(
-                "Local tracks do not have Spotify album or artist pages.",
-                severity="warning",
-            )
-            return
 
-        def handle_goto(target: GoToTarget | None) -> None:
-            if target is None:
+        if playing_track is not None and (
+            self.focused is not table_view.table or not table_view.user_has_selected
+        ):
+            default_source: GoToSource = "playing"
+        elif selected_track is not None:
+            default_source = "selected"
+        else:
+            default_source = "playing"
+
+        def handle_goto(selection: GoToSelection | None) -> None:
+            if selection is None:
                 return
-            if target == "album":
-                self._go_to_album(track)
-            elif target == "artist":
-                self._go_to_artist(track)
+            if selection.track.is_local_track:
+                self.notify(
+                    "Local tracks do not have Spotify album or artist pages.",
+                    severity="warning",
+                )
+                return
+            if selection.target == "album":
+                self._go_to_album(selection.track)
+            elif selection.target == "artist":
+                self._go_to_artist(selection.track)
 
-        self.push_screen(GoToModal(track), callback=handle_goto)
+        self.push_screen(
+            GoToModal(
+                playing_track=playing_track,
+                selected_track=selected_track,
+                default_source=default_source,
+            ),
+            callback=handle_goto,
+        )
 
     def _go_to_album(self, track: Track) -> None:
         album = track.album
