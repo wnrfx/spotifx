@@ -39,11 +39,23 @@ Built with **Textual**, **httpx**, **Pydantic v2**, **textual-image**, and **web
 
 ## Installation
 
-### Using `uv` (recommended)
+### Using `uv` (recommended — available globally)
+
+Install `spotifx` into an isolated environment so the `spotifx` command works from any directory without activating a virtualenv:
 
 ```bash
 uv tool install .
 ```
+
+For an **editable global install** (recommended during development so local code changes take effect immediately without reinstalling):
+
+```bash
+uv tool install -e .
+```
+
+> **Tip:** Make sure `uv`'s tool bin directory (`~/.local/bin` on macOS/Linux) is in your `PATH`. Run `uv tool update-shell` if `spotifx` is not found in a new terminal.
+>
+> To remove the global executable later, run `uv tool uninstall spotifx`.
 
 ### Using `pip` (editable / development install)
 
