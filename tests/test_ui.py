@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 import time
 from pathlib import Path
 
@@ -70,6 +71,29 @@ def _mock_base_routes() -> None:
                         "name": "Deep Focus",
                         "uri": "spotify:playlist:pl1",
                         "items": {"total": 10},
+                    }
+                ],
+                "total": 1,
+                "limit": 50,
+                "offset": 0,
+            },
+        )
+    )
+    respx.get(f"{SPOTIFY_API_BASE_URL}/me/albums").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "added_at": "2025-01-10T00:00:00Z",
+                        "album": {
+                            "id": "alb1",
+                            "name": "Discovery",
+                            "uri": "spotify:album:alb1",
+                            "artists": [{"name": "Daft Punk"}],
+                            "images": [],
+                            "total_tracks": 2,
+                        },
                     }
                 ],
                 "total": 1,
@@ -393,6 +417,70 @@ async def test_search_modal_debounce_and_halfcell_art_and_vol_na(tmp_path: Path)
         assert search_route.calls.last.request.url.params["limit"] == "10"
         await pilot.press("escape")
         await pilot.pause(0.05)
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_sidebar_saved_albums_selection_and_playback(tmp_path: Path) -> None:
+    _mock_base_routes()
+    album_tracks_route = respx.get(f"{SPOTIFY_API_BASE_URL}/albums/alb1/tracks").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "id": "at1",
+                        "name": "One More Time",
+                        "uri": "spotify:track:at1",
+                        "duration_ms": 320_000,
+                        "artists": [{"name": "Daft Punk"}],
+                    },
+                    {
+                        "id": "at2",
+                        "name": "Aerodynamic",
+                        "uri": "spotify:track:at2",
+                        "duration_ms": 212_000,
+                        "artists": [{"name": "Daft Punk"}],
+                    },
+                ],
+                "total": 2,
+                "limit": 30,
+                "offset": 0,
+            },
+        )
+    )
+    play_route = respx.put(f"{SPOTIFY_API_BASE_URL}/me/player/play").mock(
+        return_value=httpx.Response(204)
+    )
+
+    app = _build_app(tmp_path, album_art_mode="off")
+    async with app.run_test(size=(120, 36)) as pilot:
+        await pilot.pause(0.1)
+
+        # Focus sidebar and navigate down through Liked -> Recent -> Queue -> Playlist -> Saved Album
+        await pilot.press("h")
+        await pilot.pause(0.05)
+        for _ in range(4):
+            await pilot.press("j")
+        await pilot.press("enter")
+        await pilot.pause(0.1)
+
+        assert album_tracks_route.called
+        table_view = app.query_one(TrackTableView)
+        assert len(table_view.tracks) == 2
+        assert table_view.tracks[0].name == "One More Time"
+        assert table_view.tracks[0].album_name == "Discovery"
+        assert table_view.context_uri == "spotify:album:alb1"
+
+        # Press Enter on first track -> plays in album context
+        await pilot.press("enter")
+        await pilot.pause(0.1)
+        assert play_route.called
+        body = json.loads(play_route.calls.last.request.content)
+        assert body == {
+            "context_uri": "spotify:album:alb1",
+            "offset": {"uri": "spotify:track:at1"},
+        }
 
 
 def test_cli_config_and_logout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

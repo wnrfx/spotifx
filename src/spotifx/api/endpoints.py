@@ -45,6 +45,18 @@ def _extract_track_from_entry(entry: Any) -> Track | None:
     return Track.model_validate(raw_track)
 
 
+def _extract_album_from_entry(entry: Any) -> Album | None:
+    """Extract an Album from /me/albums entries (supports wrapped `album` or direct album object)."""
+    if not isinstance(entry, dict):
+        return None
+    raw_album = entry.get("album")
+    if raw_album is None and "uri" in entry and "name" in entry:
+        raw_album = entry
+    if not isinstance(raw_album, dict):
+        return None
+    return Album.model_validate(raw_album)
+
+
 class SpotifyAPI:
     """High-level typed wrapper around SpotifyClient for player, library, playlists, and search."""
 
@@ -197,6 +209,28 @@ class SpotifyAPI:
                 tracks.append(track)
         return Page[Track](
             items=tracks,
+            total=int(data.get("total") or 0),
+            limit=int(data.get("limit") or limit),
+            offset=int(data.get("offset") or offset),
+            next=data.get("next"),
+            previous=data.get("previous"),
+        )
+
+    async def get_saved_albums(self, *, limit: int = 20, offset: int = 0) -> Page[Album]:
+        """Fetch the current user's saved albums via GET /v1/me/albums."""
+        data = await self.client.get(
+            "/me/albums",
+            params={"limit": max(1, min(50, limit)), "offset": max(0, offset)},
+        )
+        if not isinstance(data, dict):
+            return Page[Album](limit=limit, offset=offset)
+        albums: list[Album] = []
+        for entry in data.get("items") or []:
+            album = _extract_album_from_entry(entry)
+            if album is not None:
+                albums.append(album)
+        return Page[Album](
+            items=albums,
             total=int(data.get("total") or 0),
             limit=int(data.get("limit") or limit),
             offset=int(data.get("offset") or offset),

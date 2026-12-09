@@ -117,6 +117,7 @@ class SpotifxApp(App[None]):
 
         # Initial data hydration in background workers
         self._load_playlists()
+        self._load_saved_albums()
         self._load_view(self._active_view)
         self._sync_playback()
 
@@ -235,6 +236,16 @@ class SpotifxApp(App[None]):
             return
         if self.is_mounted:
             self.query_one(Sidebar).set_playlists(page.items)
+
+    @work(exclusive=True, group="saved_albums")
+    async def _load_saved_albums(self) -> None:
+        try:
+            page = await self.api.get_saved_albums(limit=50, offset=0)
+        except SpotifxError as exc:
+            self.notify(f"Could not load saved albums: {exc}", severity="warning")
+            return
+        if self.is_mounted:
+            self.query_one(Sidebar).set_albums(page.items)
 
     @work(exclusive=True, group="view")
     async def _load_view(self, view: ActiveView) -> None:
@@ -356,6 +367,15 @@ class SpotifxApp(App[None]):
                     title=item.playlist.name or "Playlist",
                     context_uri=item.playlist.uri,
                     playlist=item.playlist,
+                )
+            )
+        elif item.kind == "album" and item.album is not None:
+            self._load_view(
+                ActiveView(
+                    kind="album",
+                    title=f"{item.album.name or 'Album'} — {item.album.artist_names}",
+                    context_uri=item.album.uri,
+                    album=item.album,
                 )
             )
         self.query_one(TrackTableView).focus_table()

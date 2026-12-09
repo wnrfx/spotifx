@@ -318,6 +318,59 @@ async def test_context_aware_playback_payloads(tmp_path: Path) -> None:
         body_uri = json.loads(play_route.calls.last.request.content)
         assert body_uri == {"uris": ["spotify:track:t9"]}
 
+        # Playing from a track list (e.g. Liked Songs) sends uris + offset.uri
+        await api.play(
+            uris=["spotify:track:t1", "spotify:track:t2", "spotify:track:t3"],
+            offset_uri="spotify:track:t2",
+        )
+        body_uris_offset = json.loads(play_route.calls.last.request.content)
+        assert body_uris_offset == {
+            "uris": ["spotify:track:t1", "spotify:track:t2", "spotify:track:t3"],
+            "offset": {"uri": "spotify:track:t2"},
+        }
+
         # Local tracks blocked
         with pytest.raises(SpotifyAPIError):
             await api.play(uris=["spotify:local:a:b:c:1"])
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_get_saved_albums(tmp_path: Path) -> None:
+    route = respx.get(f"{SPOTIFY_API_BASE_URL}/me/albums").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "items": [
+                    {
+                        "added_at": "2025-02-01T12:00:00Z",
+                        "album": {
+                            "id": "alb_1",
+                            "name": "Discovery",
+                            "uri": "spotify:album:alb_1",
+                            "artists": [{"id": "ar1", "name": "Daft Punk"}],
+                            "images": [{"url": "https://img.example/disc.jpg", "width": 300}],
+                            "total_tracks": 14,
+                        },
+                    },
+                    None,
+                    {"added_at": "2025-02-02T12:00:00Z", "album": None},
+                ],
+                "total": 1,
+                "limit": 20,
+                "offset": 0,
+                "next": None,
+            },
+        )
+    )
+
+    async with _make_client(tmp_path) as client:
+        api = SpotifyAPI(client)
+        page = await api.get_saved_albums(limit=20, offset=0)
+        assert route.called
+        assert page.total == 1
+        assert len(page.items) == 1
+        assert page.items[0].id == "alb_1"
+        assert page.items[0].name == "Discovery"
+        assert page.items[0].artist_names == "Daft Punk"
+        assert page.items[0].uri == "spotify:album:alb_1"

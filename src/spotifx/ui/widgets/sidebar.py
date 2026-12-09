@@ -1,4 +1,4 @@
-"""Toggleable left navigation sidebar (Liked Songs, Recently Played, Queue, Playlists)."""
+"""Toggleable left navigation sidebar (Liked Songs, Recently Played, Queue, Playlists, Saved Albums)."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from textual.containers import Vertical
 from textual.message import Message
 from textual.widgets import Label, ListItem, ListView, Static
 
-from spotifx.api.models import Playlist
+from spotifx.api.models import Album, Playlist
 
-NavKind = Literal["liked", "recent", "queue", "playlist"]
+NavKind = Literal["liked", "recent", "queue", "playlist", "album"]
 
 
 @dataclass(slots=True)
@@ -23,6 +23,7 @@ class NavItem:
     kind: NavKind
     label: str
     playlist: Playlist | None = None
+    album: Album | None = None
 
 
 class SidebarListItem(ListItem):
@@ -55,6 +56,7 @@ class Sidebar(Vertical):
     def __init__(self, *, id: str | None = "sidebar") -> None:
         super().__init__(id=id)
         self._playlists: list[Playlist] = []
+        self._albums: list[Album] = []
 
     def compose(self) -> ComposeResult:
         yield Static("SPOTIFX", id="sidebar-title")
@@ -73,24 +75,48 @@ class Sidebar(Vertical):
         self.list_view.focus()
 
     def set_playlists(self, playlists: list[Playlist]) -> None:
-        """Replace user playlists below the built-in library views."""
+        """Replace user playlists and refresh the sidebar list."""
         self._playlists = list(playlists)
+        self._rebuild_list()
+
+    def set_albums(self, albums: list[Album]) -> None:
+        """Replace user saved albums and refresh the sidebar list."""
+        self._albums = list(albums)
+        self._rebuild_list()
+
+    def _rebuild_list(self) -> None:
         lv = self.list_view
         lv.clear()
         lv.append(SidebarListItem(NavItem(kind="liked", label="♥  Liked Songs")))
         lv.append(SidebarListItem(NavItem(kind="recent", label="⏱  Recently Played")))
         lv.append(SidebarListItem(NavItem(kind="queue", label="≡  Queue")))
-        for playlist in self._playlists:
-            title = playlist.name or "Untitled Playlist"
-            lv.append(
-                SidebarListItem(
-                    NavItem(
-                        kind="playlist",
-                        label=f"♪  {title}",
-                        playlist=playlist,
+        if self._playlists:
+            lv.append(ListItem(Label("PLAYLISTS"), classes="section-header", disabled=True))
+            for playlist in self._playlists:
+                title = playlist.name or "Untitled Playlist"
+                lv.append(
+                    SidebarListItem(
+                        NavItem(
+                            kind="playlist",
+                            label=f"♪  {title}",
+                            playlist=playlist,
+                        )
                     )
                 )
-            )
+        if self._albums:
+            lv.append(ListItem(Label("SAVED ALBUMS"), classes="section-header", disabled=True))
+            for album in self._albums:
+                title = album.name or "Untitled Album"
+                lv.append(
+                    SidebarListItem(
+                        NavItem(
+                            kind="album",
+                            label=f"◎  {title}",
+                            album=album,
+                        )
+                    )
+                )
+        lv.index = 0
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         event.stop()
