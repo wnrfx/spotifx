@@ -667,6 +667,9 @@ class SpotifxApp(App[None]):
             self.store.set_current_track_saved(new_saved)
 
     def action_open_search(self) -> None:
+        if isinstance(self.screen, SearchModal):
+            return
+
         def handle_selection(selection: SearchSelection | None) -> None:
             if selection is None:
                 return

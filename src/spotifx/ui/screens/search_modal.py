@@ -62,7 +62,7 @@ class SearchModal(ModalScreen[SearchSelection | None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="search-dialog"):
             yield Static(
-                "Search Spotify  [dim](Tab to switch type, Enter/↓ for results, Esc to close)[/dim]",
+                "Search Spotify  [dim](Tab to switch type, Enter/↓ for results, / to retype, Esc to close)[/dim]",
                 id="search-header",
             )
             yield Input(placeholder="Search tracks, albums, artists, or playlists…", id="search-input")
@@ -95,6 +95,12 @@ class SearchModal(ModalScreen[SearchSelection | None]):
         if event.key == "down" and isinstance(self.focused, Input) and self._items:
             event.stop()
             self.query_one("#search-results", SearchResultsTable).focus()
+        elif event.key == "slash" and not isinstance(self.focused, Input):
+            event.stop()
+            event.prevent_default()
+            search_input = self.query_one("#search-input", Input)
+            search_input.focus()
+            search_input.select_all()
 
     def _configure_columns(self) -> None:
         table = self.query_one("#search-results", SearchResultsTable)

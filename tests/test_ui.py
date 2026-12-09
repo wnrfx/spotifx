@@ -662,6 +662,24 @@ async def test_search_modal_tab_cycles_types_and_artist_selection(tmp_path: Path
         await pilot.pause(0.1)
         assert app.screen.query_one("#tab-artist", Button).has_class("active-tab")
 
+        # Enter moves focus to results table; '/' refocuses search input to retype
+        from textual.widgets import Input
+
+        await pilot.press("enter")
+        await pilot.pause(0.05)
+        assert not isinstance(app.screen.focused, Input)
+
+        await pilot.press("/")
+        await pilot.pause(0.05)
+        assert isinstance(app.screen, SearchModal)
+        search_input = app.screen.query_one("#search-input", Input)
+        assert app.screen.focused is search_input
+
+        # Typing replaces the selected query and we can re-enter results to select Daft Punk
+        await pilot.press("d", "a", "f", "t")
+        await pilot.pause(0.4)
+        assert search_input.value == "daft"
+
         # Enter moves focus to results table; Enter again selects Daft Punk
         await pilot.press("enter")
         await pilot.pause(0.05)
