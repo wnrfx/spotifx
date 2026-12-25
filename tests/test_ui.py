@@ -714,3 +714,34 @@ def test_cli_config_and_logout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, 
     assert tok_path.exists()
     assert cli(["logout"]) == 0
     assert not tok_path.exists()
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_playing_track_is_highlighted_in_track_table(tmp_path: Path) -> None:
+    _mock_base_routes()
+    app = _build_app(tmp_path)
+    async with app.run_test(size=(120, 36)) as pilot:
+        await pilot.pause(0.1)
+        view = app.query_one(TrackTableView)
+
+        def markers() -> list[str]:
+            return [str(view.table.get_row_at(i)[0]) for i in range(view.table.row_count)]
+
+        assert markers() == ["▶", "2"]
+
+        # Highlight follows track changes and keeps the cursor where it was
+        await pilot.press("j")
+        app.store.optimistic_track_change(view.tracks[1])
+        assert markers() == ["1", "▶"]
+        assert view.table.cursor_row == 1
+
+        # Rows added while a track is already playing are highlighted too
+        tracks = list(view.tracks)
+        view.set_tracks(title="Album", tracks=tracks[:1])
+        assert markers() == ["1"]
+        view.append_tracks(tracks[1:])
+        assert markers() == ["1", "▶"]
+
+        view.set_playing_uri(None)
+        assert markers() == ["1", "2"]

@@ -167,6 +167,7 @@ class SpotifxApp(App[None]):
         player_bar.update_from_store(self.store)
 
         track = self.store.current_track
+        self.query_one(TrackTableView).set_playing_uri(track.uri if track else None)
         cover_url = track.cover_url if track else None
         if self.config.album_art_mode != "off" and cover_url != self._last_art_url:
             self._last_art_url = cover_url

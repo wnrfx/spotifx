@@ -7,10 +7,15 @@ from textual import events
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
+from textual.coordinate import Coordinate
 from textual.message import Message
 from textual.widgets import DataTable, Static
 
 from spotifx.api.models import Track
+
+# Matches $accent in styles.tcss (cell renderables cannot reference CSS variables).
+PLAYING_STYLE = "bold #1db954"
+PLAYING_MARKER = "▶"
 
 
 class TrackDataTable(DataTable[object]):
@@ -56,6 +61,7 @@ class TrackTableView(Vertical):
         self._total: int = 0
         self._has_more: bool = False
         self._loading_more: bool = False
+        self._playing_uri: str | None = None
 
     def compose(self) -> ComposeResult:
         yield Static("Liked Songs", id="content-header")
@@ -139,6 +145,19 @@ class TrackTableView(Vertical):
             table.add_row(*self._format_row(idx, track))
         self._refresh_header()
 
+    def set_playing_uri(self, uri: str | None) -> None:
+        """Highlight the row(s) for the current track, restoring the previously playing ones."""
+        uri = uri or None
+        if uri == self._playing_uri:
+            return
+        previous_uri = self._playing_uri
+        self._playing_uri = uri
+        table = self.table
+        for row, track in enumerate(self._tracks):
+            if track.uri and track.uri in (previous_uri, uri):
+                for column, value in enumerate(self._format_row(row + 1, track)):
+                    table.update_cell_at(Coordinate(row, column), value)
+
     def selected_track(self) -> Track | None:
         """Return the currently highlighted track, or None if table is empty."""
         if not self._tracks:
@@ -149,6 +168,18 @@ class TrackTableView(Vertical):
         return None
 
     def _format_row(self, index: int, track: Track) -> tuple[object, ...]:
+        if self._playing_uri is not None and track.uri == self._playing_uri:
+            title = f"{track.name} [local]" if track.is_local_track else track.name
+            return tuple(
+                Text(value, style=PLAYING_STYLE)
+                for value in (
+                    PLAYING_MARKER,
+                    title,
+                    track.artist_names,
+                    track.album_name,
+                    track.duration_formatted,
+                )
+            )
         if track.is_local_track:
             return (
                 Text(str(index), style="dim"),
